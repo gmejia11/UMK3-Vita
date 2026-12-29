@@ -66,6 +66,7 @@ One `key=value` per line; anything missing takes its default.
 | `rear` | 1 | Rear touch pad, top half only. 1 = anywhere there is the special button (S). 2 = top-left corner Run, top-right Special. 0 = off. |
 | `rearswap` | 0 | With `rear=2`, swaps the two corners. |
 | `par` | 0 | 1 = decode textures on 3 cores (`vita_par.c`). |
+| `core4` | 2 | Only with the CapUnlocker plugin (below): what runs on the 4th CPU core. 1 = the sound mixer. 2 = also the display queue, the log and, with `par=1`, one more texture decoding thread. 0 = off. |
 | `circular_pool_mb`, `legacy_pool_mb`, `ram_threshold_mb` | 12, 4, 8 | vitaGL memory pools. |
 | `log` | 1 | Periodic line in `vita_log.txt` every 2 s. The `LOAD` lines are always written. |
 | `prof` | 0 | Profiler: draw calls, timings, hitches, `drops:` line. |
@@ -73,6 +74,21 @@ One `key=value` per line; anything missing takes its default.
 | `quiet` | 0 | 1 = drop everything the game prints. |
 | `sgn` | 1 | Treat Vita addresses as positive in the logic's signed comparisons (`umk3_sgn.h`). 0 only for comparison. |
 | `anikeep`, `zmalloc` | 0, 0 | Experiments for animation-cursor and uninitialised-memory issues. |
+
+## The 4th CPU core (optional, CapUnlocker)
+
+The Vita gives a game three CPU cores and keeps the fourth for the system. With
+[CapUnlocker](https://github.com/GrapheneCt/CapUnlocker) (GrapheneCt) installed,
+the port moves background threads there (`core4`, above; `src/vita_core4.c`).
+The game's own thread, where most of the work is, does not move, so do not
+expect a large change in frame rate. Without the plugin everything stays on
+cores 0-2, as before. **Not run on a Vita yet.**
+
+To install: copy `CapUnlocker.skprx` from its releases to `ur0:tai/`, add
+`ur0:tai/CapUnlocker.skprx` under `*KERNEL` in `ur0:tai/config.txt` (keep a copy
+of that file first: it is a kernel plugin) and reboot. `vita_log.txt` then says
+`core4: audio on core 3`; `stays on cores 0-2` means the system refused. If the
+sound crackles, try `core4=1`, then `core4=0`.
 
 ## The log: `ux0:data/umk3/vita_log.txt`
 
@@ -85,6 +101,9 @@ Opened once and kept open; past 2 MB at start-up it is renamed to
   exhausted graphics pools; that alone does not prove a CPU heap leak.
 - `game: frame=… separate us: / corner trap: / kombo push: / death scream:` —
   the game's own notices about the rules that push fighters apart mid-kombo.
+- `core4:` — which threads got the 4th core.
+- With `prof=1`, `cores:` — how busy each of the four cores was over the last
+  two seconds, and the game's, audio, display and log threads' share of a core.
 - With `prof=1`: `ticks:`, `times:`, `hitch:`, `slow:`, `who:`, `audio:`,
   `drops: draw_calls=… seen=… drawn=…`.
 

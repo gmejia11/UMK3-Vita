@@ -156,6 +156,7 @@ WEAK bool plat_open(const char *title, int width, int height) {
   { extern volatile int vita_zmalloc; vita_zmalloc = (int)cfg_mb("zmalloc", 0); }
   if (vita_cfg_cp) vglSetCircularPoolSize(vita_cfg_cp * 1024u * 1024u);   /* before vglInit */
   vglInitExtended(vita_cfg_lp * 1024u * 1024u, SCR_W, SCR_H, vita_cfg_th * 1024u * 1024u, SCE_GXM_MULTISAMPLE_NONE);
+  { extern void vita_core4_start(int level); vita_core4_start((int)cfg_mb("core4", 2)); }   /* CapUnlocker's 4th core (vita_core4.c) */
   { extern volatile int vita_gl_ready; vita_gl_ready = 1; }   /* the log thread may now query vitaGL */
   { extern int vita_tables_ok; if (!vita_tables_ok) tables_missing(); }
   g_t0 = sceKernelGetProcessTimeWide();

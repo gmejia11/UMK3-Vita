@@ -85,6 +85,8 @@ static int log_thread(SceSize args, void *argp) {
   (void)args; (void)argp;
   char line[1536];
   for (;;) {
+    { extern volatile int vita_core4; extern int vita_core4_join(const char *name, int level); static int joined;
+      if (!joined && vita_core4 >= 0) { joined = 1; vita_core4_join("log", 2); } }   /* once vita.cfg has been read */
     if (!vita_log_on) { sceKernelDelayThread(2 * 1000 * 1000); continue; }
     struct mallinfo mi = mallinfo();
     SceKernelThreadInfo ti;
@@ -107,12 +109,15 @@ static int log_thread(SceSize args, void *argp) {
       extern volatile unsigned vita_face_calls, vita_face_total, vita_face_drawn;
       snprintf(line, sizeof line, "  drops: draw_calls=%u seen=%u drawn=%u\n", vita_face_calls, vita_face_total, vita_face_drawn);
       put(line);
+      { extern void vita_core4_report(char *out, int size); vita_core4_report(line, sizeof line); if (line[0]) put(line); }
     }
     { extern void vita_slow_drain(void (*out)(const char *)); vita_slow_drain(put); }
     sceKernelDelayThread(2 * 1000 * 1000);
   }
   return 0;
 }
+
+void vita_log_line(const char *s) { put(s); }   /* for the other vita_*.c files */
 
 __attribute__((constructor)) static void vita_log_start(void) {
   g_main_thid = sceKernelGetThreadId();        /* the constructor runs on the main thread */

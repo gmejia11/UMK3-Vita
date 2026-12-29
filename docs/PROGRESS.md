@@ -4,6 +4,25 @@
 
 ---
 
+## PS Vita: the 4th CPU core with CapUnlocker (2026-12-29, Claude Opus 5.6) -- NOT run on a Vita yet
+
+Asked by the user, after Halo CE's Vita port (ChupathingyCE/halo-ce-vita, GPLv3: its way of
+asking was followed, its code was not copied). `vita/src/vita_core4.c`: the audio, display
+queue and log threads, and one more `par=1` worker, ask for affinity 0x80000, read it back and
+fall back when refused. `vita.cfg core4=0|1|2` (default 2). The plugin is not in the VPK. With
+prof=1 the log has a `cores:` line (each core's and each thread's load).
+
+- Verified: the Vita build compiles with no warnings and the VPK packs. **Not run**: neither the
+  plugin's core, nor the refusal without it, nor any gain. The game's thread does not move, so
+  little is expected in frame rate; the `cores:` line in a bloody fight should say whether
+  issue #1's slowdown is the game thread's CPU time (near 100%) or a wait (well under it).
+- Upstream compared the same day (0.1.11 -> 0.8.6), nothing ported yet. Faults this tree still
+  has: a round player one loses on time, or an exact tie on time, never ends (GameCode.c DrawHUD);
+  the special button's press lost on frames with no engine step (689aecd); the Lost Treasures'
+  GameMode 5 block (aa29484); FLAWLESS on the match point (5c41f8e); repell_func's second test
+  (8c9d142). Check each against the binary before porting.
+- GitHub issue #1 (open): a rear pad switch (`rear=0` does it) and frame drops with much blood.
+
 ## PS Vita: batched blood, lighter log (2026-11-14, Claude Opus 5.5) -- NOT run on a Vita yet
 
 User report: the Vita build runs well; asked for a review and the improvements.

@@ -5,7 +5,13 @@
 
 ---
 
-## PS Vita (2026-11-14): batched blood drops, lighter log -- not run on a Vita yet
+## PS Vita (2026-12-29): 4th CPU core with CapUnlocker -- not run on a Vita yet
+
+`vita/src/vita_core4.c`, `vita.cfg core4=`; docs/PROGRESS.md (top) has the details and the list of
+upstream fixes still to port. Next: ask the user for `vita_log.txt` with `prof=1`, with and without
+the plugin (`core4:` and `cores:` lines).
+
+## PS Vita (2026-11-14): batched blood drops, lighter log -- run on the user's Vita
 
 See docs/PROGRESS.md (top) and vita/README_VITA.md. New vita.cfg keys: `facebatch`
 (1 = batched, default), `log` (1 = periodic log line, default); `facemax` now defaults to 0

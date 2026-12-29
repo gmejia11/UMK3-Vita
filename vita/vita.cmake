@@ -37,6 +37,7 @@ function(umk3_vita_link_platform tgt)
     ${UMK3_VITA_DIR}/src/vita_trace.c
     ${UMK3_VITA_DIR}/src/vita_prof.c
     ${UMK3_VITA_DIR}/src/vita_par.c
+    ${UMK3_VITA_DIR}/src/vita_core4.c     # the 4th CPU core, with the CapUnlocker plugin
     ${UMK3_VITA_DIR}/src/vita_watch.c
     ${UMK3_VITA_DIR}/src/vita_zmalloc.c
     ${UMK3_VITA_DIR}/src/vita_tables.c    # fills the tables from ux0:data/umk3/umk3_tables.bin

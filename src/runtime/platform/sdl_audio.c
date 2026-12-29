@@ -80,6 +80,12 @@ int plat_audio_open(int rate)
     }
     if (g_channels > VOICES)
         g_channels = VOICES;
+#ifdef UMK3_VITA
+    {   /* the mixer's thread to the 4th core when CapUnlocker allows it (vita_core4.c) */
+        extern void vita_core4_audio(void *udata, Uint8 *stream, int len);
+        Mix_SetPostMix(vita_core4_audio, NULL);
+    }
+#endif
     g_open = 1;
     return 1;
 }
