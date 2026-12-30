@@ -12,8 +12,8 @@ The user asked whether the music should stop at once when a fatality begins. In 
 Reading it showed that ours had the guard the wrong way round: the binary leaves when `MercyMessage` is not 0 OR the music is off; ours
 only when both were 0. So the tune played over Mercy.mp3 and repeated, and played with the music off, if a mercy banner was up. Fixed in
 `Blood.c`, for every platform. Checked: the four cases by a small host program against the disassembly (not the recompiled oracle), and
-a lost fight in Vita3K. The user then reported trying the fatality on the
-console; whether with the mercy banner up was not said.
+a lost fight in Vita3K. The user then tried the fatality on the
+console and says it works; whether with the mercy banner up was not said.
 
 The user confirms on the Vita that the music sounds right in the menus and fights.
 

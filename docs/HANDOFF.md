@@ -16,8 +16,8 @@ memory: back to the menus 6.2 -> 1.9 s on the console. The first load of the men
 is cured. Merged to `main` on 2026-12-30: `umk3.ini` read and saved on the Vita, 16:9 by default (the menu changes it), on-screen
 controls hidden and kept; the first load read during the logos (9.1 -> 2.3 s on the console), the files of the next fight read in the
 menus (first fight 3.8 -> 1.8 s), songs played from memory after a 4 s pause in a fight (none since), and the guard of the fatality
-tune put right (`Blood.c`; the user has since tried the fatality on the console). v1.1 was published on GitHub on
-2026-12-30 (VPK version 01.10, with the images of the v1.0.0 VPK, at the user's word; the files of v1.0.0 in `ux0:data/umk3/` still serve); the user reports trying the fatality on the console. Issue #1 was answered (`rear=0`; blood: try v1.1) and waits for its author. Next: the upstream fixes still to port. Before that, reading
+tune put right (`Blood.c`; the user tried the fatality on the console: it works). v1.1 was published on GitHub on
+2026-12-30 (VPK version 01.10, with the images of the v1.0.0 VPK, at the user's word; the files of v1.0.0 in `ux0:data/umk3/` still serve); the user reports that the fatality works on the console. Issue #1 was answered (`rear=0`; blood: try v1.1) and waits for its author. Next: the upstream fixes still to port. Before that, reading
 
 `vita/src/vita_core4.c`, `vita.cfg core4=`; docs/PROGRESS.md (top) has the details and the list of
 upstream fixes still to port. Next: ask the user for `vita_log.txt` with `prof=1`, with and without
