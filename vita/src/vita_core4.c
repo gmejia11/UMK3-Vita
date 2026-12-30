@@ -22,7 +22,7 @@ volatile int vita_core4 = -1;         /* the level; -1 until vita.cfg has been r
 static int g_helpers = SCE_KERNEL_CPU_MASK_USER_ALL;   /* the helpers' cores, core 3 aside */
 
 typedef struct { const char *name; SceUID id; int on4; unsigned long long run; volatile int used; } watched_t;
-#define WATCH_MAX 8
+#define WATCH_MAX 12
 static watched_t g_watch[WATCH_MAX];
 static volatile int g_nwatch;
 

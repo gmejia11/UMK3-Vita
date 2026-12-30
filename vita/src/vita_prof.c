@@ -41,7 +41,9 @@ int __wrap_lime_pvr_load(const void *path, void *out) {
 }
 int __real_lime_png_load(const void *path, void *px, void *w, void *h);
 int __wrap_lime_png_load(const void *path, void *px, void *w, void *h) {
-  T0(); int r = __real_lime_png_load(path, px, w, h); T1(6); return r;
+  extern int vita_png_take(const char *path, unsigned char **px, int *w, int *h);     /* decoded during the logos (vita_fs.c) */
+  T0(); int r = vita_png_take((const char *)path, (unsigned char **)px, (int *)w, (int *)h) ? 1 : __real_lime_png_load(path, px, w, h);
+  T1(6); return r;
 }
 unsigned __real_fread(void *p, unsigned size, unsigned n, void *f);
 unsigned __wrap_fread(void *p, unsigned size, unsigned n, void *f) {

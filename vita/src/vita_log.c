@@ -60,13 +60,13 @@ void vita_load_end(const char *what, double secs) {
            (vita_prof_us[9] - g_lb_us[9]) / 1000ull);
   put(line);
   {                                             /* the first load: the read ahead ends with it (vita_fs.c) */
-    extern volatile unsigned vita_pf_files, vita_pf_kb, vita_pf_used, vita_pf_done_ms;
+    extern volatile unsigned vita_pf_files, vita_pf_kb, vita_pf_used, vita_pf_done_ms, vita_png_done, vita_png_used;
     extern void vita_prefetch_end(void);
     static int once;
     if (!once) {
       once = 1;
-      snprintf(line, sizeof line, "read ahead: %u files, %u MB, done in %u ms (0 = not yet), %u handed over; first load over at %llu ms\n",
-               vita_pf_files, vita_pf_kb >> 10, vita_pf_done_ms, vita_pf_used, sceKernelGetProcessTimeWide() / 1000ull);
+      snprintf(line, sizeof line, "read ahead: %u files, %u MB, done in %u ms (0 = not yet), %u handed over; png: %u decoded, %u used; first load over at %llu ms\n",
+               vita_pf_files, vita_pf_kb >> 10, vita_pf_done_ms, vita_pf_used, vita_png_done, vita_png_used, sceKernelGetProcessTimeWide() / 1000ull);
       put(line);
       vita_prefetch_end();
     }

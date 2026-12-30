@@ -340,6 +340,94 @@ static unsigned char *pf_take(int i) {
   return b;
 }
 
+/* The .png among them are also decoded meanwhile, on a third thread: the two logos took 1.9 s on a real Vita, the two font
+ * sheets as much, right after the logos. 22 MB decoded in all. Its states are those of the files, one array apart. */
+static volatile unsigned char *g_png;
+static struct { unsigned char *px; int w, h; } *g_png_out;
+static int *g_png_list, g_png_n;           /* entries to decode, in the list's order */
+volatile unsigned vita_png_done, vita_png_used;
+int __real_lime_png_load(const void *path, void *px, void *w, void *h);
+
+static int png_thread(SceSize a, void *b) {
+  extern int vita_core4_join(const char *name, int level, int only4);
+  (void)a; (void)b;
+  vita_core4_join("png", 2, 0);
+  for (int k = 0; k < g_png_n && !g_pf_over; k++) {
+    int i = g_png_list[k], w = 0, h = 0;
+    unsigned char *px = NULL;
+    char q[300];
+    lock();
+    int mine = g_png[i] == PF_NONE;
+    if (mine) g_png[i] = PF_READING;
+    unlock();
+    if (!mine) continue;
+    snprintf(q, sizeof q, ROOT "%s", g_pak_names + g_pak_e[i].name);
+    int ok = __real_lime_png_load(q, &px, &w, &h) & 0xff;     /* a bool */
+    lock();
+    g_png_out[k].px = ok ? px : NULL; g_png_out[k].w = w; g_png_out[k].h = h;
+    g_png[i] = ok ? PF_READY : PF_NONE;
+    unlock();
+    vita_png_done += ok != 0;
+  }
+  while (!g_pf_over) sceKernelDelayThread(50000);
+  sceKernelDelayThread(100000);            /* a load that was under way */
+  lock();
+  for (int k = 0; k < g_png_n; k++)
+    if (g_png[g_png_list[k]] == PF_READY) { free(g_png_out[k].px); g_png_out[k].px = NULL; g_png[g_png_list[k]] = PF_TAKEN; }
+  unlock();
+  return sceKernelExitDeleteThread(0);
+}
+
+/* lime_png_load (vita_prof.c) asks here first: 1 = decoded already, and the picture is the caller's to free. */
+int vita_png_take(const char *path, unsigned char **px, int *w, int *h) {
+  char b[512];
+  int i, got = 0;
+  if (!g_png || g_pf_over || (i = pak_find(fix(path, b, sizeof b))) < 0) return 0;
+  for (;;) {
+    lock();
+    if (g_png[i] != PF_READING) break;
+    unlock();
+    sceKernelDelayThread(500);
+  }
+  if (g_png[i] == PF_READY)
+    for (int k = 0; k < g_png_n && !got; k++)
+      if (g_png_list[k] == i) {
+        *px = g_png_out[k].px; *w = g_png_out[k].w; *h = g_png_out[k].h;
+        g_png_out[k].px = NULL; got = 1; vita_png_used++;
+      }
+  g_png[i] = PF_TAKEN;
+  unlock();
+  return got;
+}
+
+static void png_start(const char *list) {  /* list: the text of preload.lst */
+  extern int vita_helper_cores(void);
+  volatile unsigned char *st = (volatile unsigned char *)calloc(g_pak_n, 1);
+  int most = 0;
+  for (const char *p = list; (p = strstr(p, ".png\n")) != NULL; p += 5) most++;
+  g_png_list = (int *)malloc((size_t)(most + 1) * sizeof *g_png_list);
+  g_png_out = calloc((size_t)most + 1, sizeof *g_png_out);
+  if (!most || !st || !g_png_list || !g_png_out) return;
+  for (const char *l = list; *l && g_png_n < most;) {
+    const char *e = strchr(l, '\n');
+    size_t n = e ? (size_t)(e - l) : strlen(l);
+    char q[300];
+    if (n > 4 && n < 256 && memcmp(l + n - 4, ".png", 4) == 0) {
+      snprintf(q, sizeof q, ROOT "%.*s", (int)n, l);
+      int i = pak_find(q), twice = 0;
+      for (int k = 0; k < g_png_n; k++) twice |= g_png_list[k] == i;
+      if (i >= 0 && !twice) g_png_list[g_png_n++] = i;
+    }
+    if (!e) break;
+    l = e + 1;
+  }
+  SceUID t = sceKernelCreateThread("umk3_png", png_thread, 0x10000100, 0x10000, 0, vita_helper_cores(), NULL);
+  if (t < 0) return;
+  __sync_synchronize();
+  g_png = st;
+  sceKernelStartThread(t, 0, NULL);
+}
+
 static void pf_read_list(void) {
   SceUID fd = sceIoOpen(PF_LIST, SCE_O_RDONLY, 0);
   if (fd < 0) return;                      /* the first time there is none */
@@ -349,6 +437,7 @@ static void pf_read_list(void) {
   sceIoClose(fd);
   if (s && n > 0) {
     s[n] = 0;
+    png_start(s);
     for (char *l = s, *next; l && *l && !g_pf_over; l = next) {
       char q[300];
       next = strchr(l, '\n');

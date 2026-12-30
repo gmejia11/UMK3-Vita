@@ -4,6 +4,12 @@
 
 ---
 
+## PS Vita: the start-up pictures decoded during the logos (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+The PNGs in `preload.lst` (54, 22 MB decoded) are now decoded on another core as well (`png_thread`, `vita_fs.c`; same `prefetch=` key).
+On the console the two logos took 1.9 s, the two font sheets 1.8 s right after the logos, and the PNGs inside `LOAD menus` 0.8 s.
+Vita3K: 54 decoded, 54 used, each compared with a fresh decode and none different, with and without the logos.
+
 ## PS Vita: log of the build with the read ahead (2026-12-30, Claude Opus 5.6)
 
 Five sessions in one `vita_log.txt`; only the last is of that build, and it is its FIRST start, so **the read ahead is still not measured**
