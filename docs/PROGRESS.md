@@ -4,6 +4,21 @@
 
 ---
 
+## PS Vita: PVRTC textures to the GPU undecoded (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+`vita.cfg pvrtc=1` (default; 0 = the old way). The Vita's GPU is a PowerVR and samples PVRTC itself, so with
+`lime_pvr_keep` set `lime_pvr_load` hands back the file's data and `tex_upload` (`draw_gl.c`) passes it to
+`glCompressedTexImage2D`. All 1,400 .pvr files of the game are square, powers of two (32-1024) and without mipmaps;
+anything else, and MAX quality, is still decoded. PC builds are unchanged (`UMK3_VITA` only).
+
+- Vita3K, same scripted run, `pvrtc=0` -> `1`: menus 4.5 -> 0.5 s (PVR 3,994 -> 32 ms), fight 1.60 -> 0.34 s
+  (PVR 1,270 -> 34 ms). 214 of the 298 textures loaded by then went undecoded, in 12.4 MB. Times on a PC, not a Vita's.
+- Looks the same: in the parts of the main menu that do not move, at most 2/255 apart from the decoded one; the fight
+  compared by eye. Vita3K decodes PVRTC in software, so the console's own GPU is still to be looked at.
+- Vita3K shows `tex16=2` textures with red and blue swapped and boxes round the HUD, with the old code too. Whether a
+  console does is not known from here; the user plays with `tex16=2` and has reported no such thing.
+- New log line, prof=1: `textures: loaded= kpixels= pvrtc= pvrtc_kb=`.
+
 ## PS Vita: the 2026-12-29 build on the user's Vita (log of 2026-12-30, Claude Opus 5.6)
 
 `vita_log.txt`, prof=1, CapUnlocker installed, seven minutes, four fights, no crash:

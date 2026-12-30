@@ -247,6 +247,10 @@ static bool decode_pvrtc(const uint8_t *raw, long raw_len, int width, int height
     return true;
 }
 
+#ifdef UMK3_VITA
+int lime_pvr_keep;
+#endif
+
 bool lime_pvr_load(const char *path, LimeImage *out)
 {
     memset(out, 0, sizeof(*out));
@@ -275,6 +279,22 @@ bool lime_pvr_load(const char *path, LimeImage *out)
 
     uint32_t fmt = flags & 0xFF;
     bool ok = false;
+#ifdef UMK3_VITA
+    if (lime_pvr_keep && (fmt == 0x19 || fmt == 0x18)
+        && width == height && width >= 16 && width <= 2048 && (width & (width - 1)) == 0) {
+        int bpp = fmt == 0x19 ? 4 : 2;
+        size_t need = (size_t)width * height * (size_t)bpp / 8;
+
+        if ((size_t)(size - PVR_HEADER) >= need) {
+            memmove(raw, raw + PVR_HEADER, need);
+            out->rgba = raw;
+            out->width = (int)width;
+            out->height = (int)height;
+            out->pvrtc = bpp;
+            return true;
+        }
+    }
+#endif
     if (fmt == 0x19)                       /* PVRTC 4bpp */
         ok = decode_pvrtc(raw + PVR_HEADER, size - PVR_HEADER,
                           (int)width, (int)height, 0, out);

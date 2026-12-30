@@ -189,6 +189,28 @@ static int vita_upload16(const LimeImage *img)
     if (vita_prof && r) { vita_prof_us[9] += sceKernelGetProcessTimeWide() - t0; vita_prof_n[9]++; }
     return r;
 }
+/* The PVRTC of the .pvr files goes to the GPU as it is (vita.cfg pvrtc=1, the default): nothing to decode, and 4 or 2 bits
+ * a pixel in memory against 16 or 32. Not at MAX quality, whose mipmaps are made from pixels. Always as RGBA, as
+ * pvr.c decodes them, whatever the file's header says about alpha. */
+int vita_pvrtc = 1;
+unsigned vita_pvrtc_n, vita_pvrtc_kb;
+static int vita_upload_pvrtc(const LimeImage *img)
+{
+    unsigned long long t0 = vita_prof ? sceKernelGetProcessTimeWide() : 0;
+    int size;
+
+    if (!img->pvrtc)
+        return 0;
+    size = img->width * img->height * img->pvrtc / 8;
+    glCompressedTexImage2D(GL_TEXTURE_2D, 0,
+                           img->pvrtc == 4 ? GL_COMPRESSED_RGBA_PVRTC_4BPPV1_IMG
+                                           : GL_COMPRESSED_RGBA_PVRTC_2BPPV1_IMG,
+                           img->width, img->height, 0, size, img->rgba);
+    vita_pvrtc_n++;
+    vita_pvrtc_kb += (unsigned)size / 1024;
+    if (vita_prof) { vita_prof_us[3] += sceKernelGetProcessTimeWide() - t0; vita_prof_n[3]++; }
+    return 1;
+}
 static int vita_upload16_impl(const LimeImage *img)
 {
     size_t i, n = (size_t)img->width * (size_t)img->height;
@@ -248,7 +270,7 @@ static int try_one(const char *full, LimeImage *out)
 
 static int fit_twin(LimeImage *img, int cw, int ch, int dw, int dh);
 
-static int load_rgba(const char *path, LimeImage *out)
+static int load_rgba_impl(const char *path, LimeImage *out)
 {
     /* Where the bundle keeps sheets, in the order that finds them soonest:
      * Textures/ holds 1,620 of them and res/ itself almost none. Nothing is
@@ -363,6 +385,20 @@ static int load_rgba(const char *path, LimeImage *out)
         }
     }
     return 0;
+}
+
+static int load_rgba(const char *path, LimeImage *out)
+{
+#ifdef UMK3_VITA
+    int ok;
+
+    lime_pvr_keep = vita_pvrtc && PortTextureQuality < 2;
+    ok = load_rgba_impl(path, out);
+    lime_pvr_keep = 0;
+    return ok;
+#else
+    return load_rgba_impl(path, out);
+#endif
 }
 
 /* Port, not in the binary: SIN LIMITE's upscale of the small sheets.
@@ -646,7 +682,7 @@ static void tex_upload(GLuint name, LimeImage *img)
         glTexParameterf(GL_TEXTURE_2D, 0x84FE, 1.0f);
     }
 #ifdef UMK3_VITA
-    if (!vita_upload16(img))
+    if (!vita_upload_pvrtc(img) && !vita_upload16(img))
 #endif
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, img->width, img->height, 0,
                  GL_RGBA, GL_UNSIGNED_BYTE, img->rgba);

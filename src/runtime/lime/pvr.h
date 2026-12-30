@@ -16,7 +16,16 @@
 typedef struct {
     int      width, height;
     uint8_t *rgba;          /* width * height * 4, caller frees */
+#ifdef UMK3_VITA
+    int      pvrtc;         /* 0 = pixels; 4 or 2 = `rgba` holds the file's own PVRTC data, that many bits a pixel */
+#endif
 } LimeImage;
+
+#ifdef UMK3_VITA
+/* The Vita's GPU is a PowerVR and samples PVRTC as it is. While this is set, lime_pvr_load gives the compressed data
+ * back undecoded when the GPU can take it (square, a power of two). */
+extern int lime_pvr_keep;
+#endif
 
 /* Decodes a .pvr to RGBA. Handles PVRTC 4bpp and 2bpp. */
 bool lime_pvr_load(const char *path, LimeImage *out);

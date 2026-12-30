@@ -132,6 +132,7 @@ WEAK bool plat_open(const char *title, int width, int height) {
   vita_cfg_lp = cfg_mb("legacy_pool_mb", 1);
   vita_cfg_th = cfg_mb("ram_threshold_mb", 8);
   vita_tex16 = (int)cfg_mb("tex16", 0);
+  { extern int vita_pvrtc; vita_pvrtc = (int)cfg_mb("pvrtc", 1); }   /* PVRTC textures to the GPU undecoded (draw_gl.c) */
   /* facebatch=1 (default): blood drops are drawn batched by texture (draw_gl.c), so there is no need to skip drops any
    * more: facemax becomes 0 (all of them). facebatch=0 goes back to one draw call per drop, with the old limit of 200. */
   { extern volatile int vita_face_batch; vita_face_batch = (int)cfg_mb("facebatch", 1); }

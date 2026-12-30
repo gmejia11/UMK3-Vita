@@ -57,7 +57,8 @@ One `key=value` per line; anything missing takes its default.
 | `facebatch` | 1 | Draw blood drops batched by texture (~15 draw calls instead of thousands). 0 = one call per drop. |
 | `facemax` | 0 (200 with `facebatch=0`) | Most drops drawn per frame; 0 = all. |
 | `skipdraw` | 1 | When the Vita falls behind, draw only the last of the logic ticks run in a frame. |
-| `tex16` | 0 | 1 = opaque textures as RGB565; 2 = also those with alpha as RGBA4444 (half the memory). |
+| `pvrtc` | 1 | The `.pvr` textures go to the GPU as they are, not decoded: faster loads, less video memory. 0 = decode them on the CPU, as before (try it if a texture looks wrong). |
+| `tex16` | 0 | For what is decoded (the PNGs, with `pvrtc=1`): 1 = opaque textures as RGB565; 2 = also those with alpha as RGBA4444 (half the memory). |
 | `kombo_slide` | 1 | 0 = a kombo no longer pushes the opponent away (offline only; also read from `umk3.ini`). 1 is the original game. |
 | `chain` | 0 | 1 = no punch-chain limit (99 instead of the arcade's 4–6). Changes gameplay. |
 | `sndcache`, `sndcache_mb` | 1, 16 | Keep converted sound effects (up to N MB) instead of converting on every play. |
@@ -65,7 +66,7 @@ One `key=value` per line; anything missing takes its default.
 | `buttons` | — | `5` or `6`: the button layout, over the one saved from OPTIONS → CONTROLS. Without it, the game's own setting is used. |
 | `rear` | 1 | Rear touch pad, top half only. 1 = anywhere there is the special button (S). 2 = top-left corner Run, top-right Special. 0 = off. |
 | `rearswap` | 0 | With `rear=2`, swaps the two corners. |
-| `par` | 0 | 1 = decode textures on 3 cores (`vita_par.c`). |
+| `par` | 0 | 1 = decode PVR textures on 3 cores (`vita_par.c`); nothing to do with `pvrtc=1`. |
 | `cores` | 1 | The game's thread alone on core 0; sound, display queue, log, vitaGL's garbage collector and the workers on cores 1-2. 0 = any thread on any of the three, as before. |
 | `bloodpar` | 0 | Experiment: 1 = with 256 blood drops or more in a frame, work out their vertices on cores 0-2 (no plugin needed). No gain measured so far. |
 | `core4` | 2 | Only with the CapUnlocker plugin (below): what may also run on the 4th CPU core. 1 = the sound mixer. 2 = also the display queue, the log and, with `par=1`, one more texture decoding thread. 0 = off. |
