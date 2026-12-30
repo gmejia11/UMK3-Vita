@@ -59,7 +59,7 @@ static int pad_word(void) {
 /* ------------------------------------------------------------ window / GL */
 /* vitaGL memory sizes, editable WITHOUT recompiling: ux0:data/umk3/vita.cfg
    ("key=value" lines; values in MB).  Keys: circular_pool_mb (default 12; 0 = vitaGL's own, 32),
-   legacy_pool_mb (default 4), ram_threshold_mb (default 8). */
+   legacy_pool_mb (default 1), ram_threshold_mb (default 8). */
 unsigned vita_cfg_cp, vita_cfg_lp, vita_cfg_th;
 int vita_rear_swap;             /* vita.cfg rearswap=1: if the rear pad's sides come out swapped */
 int vita_rear_on = 1;           /* vita.cfg rear=: 1 the whole top strip is the special button, 2 left corner run + right corner
@@ -127,7 +127,9 @@ WEAK bool plat_open(const char *title, int width, int height) {
     scePowerSetGpuXbarClockFrequency(166);
   }
   vita_cfg_cp = cfg_mb("circular_pool_mb", 12);
-  vita_cfg_lp = cfg_mb("legacy_pool_mb", 4);
+  /* vitaGL takes the legacy (glBegin) pool out of each frame's share of the circular pool, a third of it: at 4 MB of 12 it took
+   * the whole share, and every draw call allocated and freed its own memory. The game uses under 40 KB of it. */
+  vita_cfg_lp = cfg_mb("legacy_pool_mb", 1);
   vita_cfg_th = cfg_mb("ram_threshold_mb", 8);
   vita_tex16 = (int)cfg_mb("tex16", 0);
   /* facebatch=1 (default): blood drops are drawn batched by texture (draw_gl.c), so there is no need to skip drops any
@@ -152,7 +154,7 @@ WEAK bool plat_open(const char *title, int width, int height) {
   { extern void port_buttons_set(int n); unsigned b = cfg_mb("buttons", 0); if (b == 5u || b == 6u) port_buttons_set((int)b); }
   { extern volatile int vita_prof; vita_prof = (int)cfg_mb("prof", 0); }
   { extern volatile int vita_par; vita_par = (int)cfg_mb("par", 0); }
-  { extern volatile int vita_blood_par; vita_blood_par = (int)cfg_mb("bloodpar", 1); }   /* blood vertices on cores 0-2 (draw_gl.c) */
+  { extern volatile int vita_blood_par; vita_blood_par = (int)cfg_mb("bloodpar", 0); }   /* blood vertices on cores 0-2 (draw_gl.c) */
   { extern int vita_ani_keep; vita_ani_keep = (int)cfg_mb("anikeep", 0); }
   { extern volatile int vita_zmalloc; vita_zmalloc = (int)cfg_mb("zmalloc", 0); }
   if (vita_cfg_cp) vglSetCircularPoolSize(vita_cfg_cp * 1024u * 1024u);   /* before vglInit */

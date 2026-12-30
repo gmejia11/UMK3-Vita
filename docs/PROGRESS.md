@@ -21,13 +21,23 @@ prof=1 the log has a `cores:` line (each core's and each thread's load).
   Slipstream and Remastered; BioShock with `core3=1`). Halo Spartan Assault's notes, measured on a
   console: particles shared among 2 workers, 9 -> 4 ms a frame, +3 fps; a third worker on cores 1-3 gave
   nothing, so blood here has 2 workers and leaves core 3 out. **Not run on a Vita here.** `cores=0` undoes it.
-- **Blood vertices on cores 0-2** (`vita.cfg bloodpar=1`, default; no plugin needed). The batch in
+- **Blood vertices on cores 0-2** (`vita.cfg bloodpar=1`, off by default; no plugin needed). The batch in
   `draw_gl.c` now keeps each drop's arguments and works all the vertices out at the flush, shared by
   `vita_par_frame` (`vita_par.c`) from 256 drops up; GL calls stay on the game's thread. The pool's
   core 3 worker is left out of it, since a frame would wait for it. Checked on the PC, old code against
   new, 3,000 random frames (11 M vertices): the same draws bit for bit; clean under the thread, address
   and undefined-behaviour sanitizers. **Not run on a Vita, gain not measured**: `build_us` in the
   `drops:` line, with `bloodpar=1` and `0`. It does nothing for the GPU's share (overdraw).
+- **vitaGL's per-frame pool was always full** (found in Vita3K's log, "Circular pool overrun" every
+  frame): `circular_pool_mb=12` is 4 MB for each of 3 buffers, and `legacy_pool_mb=4` took all 4, so
+  every draw call allocated and freed its own memory. Now `legacy_pool_mb=1` (the most seen in use:
+  37,632 bytes). Same scripted fight, before and after: 1,912 overruns -> 0; most used in a frame
+  1.5 of 4 MB. Same total memory. The gain on a Vita is not measured.
+- **Run in Vita3K** (a scripted Scorpion-Kitana fight: UMK3_FIGHT and UMK3_KEYS set by a
+  test-only constructor, not in the tree): menus, fight, blood and sound mixer run at 60 fps with no
+  crash; core 3 is refused and the threads fall back as meant. `bloodpar=1` gave no gain there (29,462
+  drops: 5.4 ms against 5.0 ms), so it is off by default; there are at most 512 particles
+  (`Particles.c`). Vita3K does not stand for a Vita's speed, and its `cores:` line has no real figures.
 - Other ports read for how they place threads: NDRWhun/UG1VITA (probes core 3 with a thread at start),
   CBOC-Vita-Lab/galaxy-vita, gm666q/lswtcs-vita (pad polling there), TheOfficialFloW/gtasa_vita (cores 0-2
   only). No public BioShock port found. Nothing copied.

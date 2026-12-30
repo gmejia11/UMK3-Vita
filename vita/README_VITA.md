@@ -67,9 +67,9 @@ One `key=value` per line; anything missing takes its default.
 | `rearswap` | 0 | With `rear=2`, swaps the two corners. |
 | `par` | 0 | 1 = decode textures on 3 cores (`vita_par.c`). |
 | `cores` | 1 | The game's thread alone on core 0; sound, display queue, log, vitaGL's garbage collector and the workers on cores 1-2. 0 = any thread on any of the three, as before. |
-| `bloodpar` | 1 | With 256 blood drops or more in a frame, work out their vertices on cores 0-2 (no plugin needed). 0 = on the game's thread only. |
+| `bloodpar` | 0 | Experiment: 1 = with 256 blood drops or more in a frame, work out their vertices on cores 0-2 (no plugin needed). No gain measured so far. |
 | `core4` | 2 | Only with the CapUnlocker plugin (below): what may also run on the 4th CPU core. 1 = the sound mixer. 2 = also the display queue, the log and, with `par=1`, one more texture decoding thread. 0 = off. |
-| `circular_pool_mb`, `legacy_pool_mb`, `ram_threshold_mb` | 12, 4, 8 | vitaGL memory pools. |
+| `circular_pool_mb`, `legacy_pool_mb`, `ram_threshold_mb` | 12, 1, 8 | vitaGL memory pools. Keep `legacy_pool_mb` well under a third of `circular_pool_mb`: vitaGL takes it out of each frame's share. |
 | `log` | 1 | Periodic line in `vita_log.txt` every 2 s. The `LOAD` lines are always written. |
 | `prof` | 0 | Profiler: draw calls, timings, hitches, `drops:` line. |
 | `diag` | 0 | Diagnostics: `missing.txt`, `corrupt.txt`, `ani_bad.txt`, `cursor_bad.txt`, `ani_site.txt`, `sleep_bad.txt`, thread dump with L+R+Select. Writing to the card causes hitches. |

@@ -1254,7 +1254,7 @@ static int vita_face_keep(void)
  *
  * A group keeps each drop's arguments, not its vertices: the vertices (a rotation per corner) depend on nothing but the drop,
  * so the flush works them out for all the groups at once, shared among cores 0-2 when there are FACE_PAR_MIN drops or more
- * (vita_par.c; vita.cfg bloodpar=0 leaves them all to the game's thread). The draw calls stay on the game's thread. */
+ * (vita_par.c) with vita.cfg bloodpar=1; by default the game's thread does them all. The draw calls stay on the game's thread. */
 volatile int vita_face_batch = 1;
 volatile unsigned vita_face_calls;                  /* draw calls for drops (in vita_log.txt with prof=1) */
 typedef struct { float x, y, z, u, v; unsigned char c[4]; } face_vtx;
@@ -1267,7 +1267,7 @@ static int g_nfg, g_fb_active, g_fb_flushing;
 static face_vtx *g_fv;                              /* every group's vertices, 6 a drop */
 static unsigned g_fv_cap, g_fb_total;               /* in drops */
 static const float *g_fb_m;                         /* the matrix all the kept drops share */
-volatile int vita_blood_par = 1;
+volatile int vita_blood_par = 0;
 volatile unsigned vita_face_build_n, vita_face_build_us;   /* drops built and the time it took (vita_log.txt, prof=1) */
 void vita_par_frame(int n, void (*fn)(void *ctx, int lo, int hi), void *ctx);
 unsigned vita_us(void);
