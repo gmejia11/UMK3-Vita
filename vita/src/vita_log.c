@@ -112,7 +112,8 @@ static int log_thread(SceSize args, void *argp) {
       put(line);
       { extern unsigned vita_pvrtc_n, vita_pvrtc_kb; extern int lime_texture_count(long *pixels);
         long px = 0; int n = lime_texture_count(&px);
-        snprintf(line, sizeof line, "  textures: loaded=%d kpixels=%ld pvrtc=%u pvrtc_kb=%u\n", n, px / 1024, vita_pvrtc_n, vita_pvrtc_kb); put(line); }
+        extern int vita_msaa;
+        snprintf(line, sizeof line, "  textures: loaded=%d kpixels=%ld pvrtc=%u pvrtc_kb=%u msaa=%d\n", n, px / 1024, vita_pvrtc_n, vita_pvrtc_kb, vita_msaa); put(line); }
       { extern void vita_core4_report(char *out, int size); vita_core4_report(line, sizeof line); if (line[0]) put(line); }
     }
     { extern void vita_slow_drain(void (*out)(const char *)); vita_slow_drain(put); }

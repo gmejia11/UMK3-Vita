@@ -58,6 +58,7 @@ One `key=value` per line; anything missing takes its default.
 | `facemax` | 0 (200 with `facebatch=0`) | Most drops drawn per frame; 0 = all. |
 | `skipdraw` | 1 | When the Vita falls behind, draw only the last of the logic ticks run in a frame. |
 | `pvrtc` | 1 | The `.pvr` textures go to the GPU as they are, not decoded: faster loads, less video memory. 0 = decode them on the CPU, as before (try it if a texture looks wrong). |
+| `msaa` | 0 | Antialiasing by the GPU: 2 or 4 samples a pixel; smooths the edges of the fighters and stages. Read at start-up. The settings menu's ANTIALIASING does nothing on the Vita. |
 | `tex16` | 0 | For what is decoded (the PNGs, with `pvrtc=1`): 1 = opaque textures as RGB565; 2 = also those with alpha as RGBA4444 (half the memory). |
 | `kombo_slide` | 1 | 0 = a kombo no longer pushes the opponent away (offline only; also read from `umk3.ini`). 1 is the original game. |
 | `chain` | 0 | 1 = no punch-chain limit (99 instead of the arcade's 4–6). Changes gameplay. |
