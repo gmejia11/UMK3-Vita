@@ -4,6 +4,18 @@
 
 ---
 
+## The music of a fatality: the cut is the original's; a wrong condition fixed (2026-12-30, Claude Opus 5.6)
+
+The user asked whether the music should stop at once when a fatality begins. In the binary it does: `PlayFatalityVoice` (0x72f58) calls
+`limeStopTune` (0x653f8 -> `-[GBMusicTrack close]` -> `AudioQueueStop(queue, 1)`, at once, no fade) and then plays Fatal1 or Fatal2 once.
+
+Reading it showed that ours had the guard the wrong way round: the binary leaves when `MercyMessage` is not 0 OR the music is off; ours
+only when both were 0. So the tune played over Mercy.mp3 and repeated, and played with the music off, if a mercy banner was up. Fixed in
+`Blood.c`, for every platform. Checked: the four cases by a small host program against the disassembly (not the recompiled oracle), and
+a lost fight in Vita3K. A fatality while the mercy banner is up has not been played.
+
+The user confirms on the Vita that the music sounds right in the menus and fights.
+
 ## PS Vita: the endurance match's fighters read ahead too (2026-12-30, Claude Opus 5.6) -- run on a Vita
 
 **On the console** (one start, six fights): the sixth loaded in 1.96 s (2.79 and 2.85 before), the others in 1.56-1.76; no pause in a fight,

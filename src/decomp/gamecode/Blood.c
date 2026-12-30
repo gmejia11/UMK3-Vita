@@ -154,7 +154,7 @@ void limePlayTune(const char *file, long vol, long arg);
  * armv7 0x00072f58, 116 bytes.  **Complete.**
  *
  *      m = MercyMessage
- *      if (m == 0 && Settings[2] == 0) return       <- nothing to do
+ *      if (m != 0 || Settings[2] == 0) return       <- nothing to do
  *      limeStopTune()
  *      if (limeRand() & 1) limePlayTune("Fatal1.mp3", vol, m)
  *      else                limePlayTune("Fatal2.mp3", vol, m)
@@ -164,9 +164,12 @@ void limePlayTune(const char *file, long vol, long arg);
  * **The volume is a float TABLE indexed by the music setting**, converted to an
  * int with `vcvt.s32.f32` at the call. Settings[2] is the same slot
  * ResetSettingsData writes twice -- 3 by default, 0 when the phone already had
- * music playing -- so index 0 of MusicVol is the muted level and the guard
- * above means the voice is skipped entirely in that case unless a mercy message
- * is pending.
+ * music playing -- so with the music off nothing is played.
+ *
+ * **A pending mercy message also skips it**: `ldr r4, [_MercyMessage]; cbnz r4`
+ * (0x72f64) goes to the `pop`, and only then is Settings[2] tested, going on
+ * when it is not 0 (0x72f6e). This was read the wrong way round, so that the
+ * tune cut in on Mercy.mp3, and repeated, its third argument being the message.
  *
  * The coin flip is `limeRand() & 1`, one bit, so the two clips are equally
  * likely. `_MercyMessage` is passed through to limePlayTune untouched.
@@ -176,7 +179,7 @@ void PlayFatalityVoice(void)
     long mercy = MercyMessage;
     long vol;
 
-    if (mercy == 0 && Settings[2] == 0)
+    if (mercy != 0 || Settings[2] == 0)
         return;
 
     limeStopTune();
