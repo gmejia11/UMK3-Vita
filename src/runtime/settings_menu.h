@@ -51,6 +51,7 @@ void port_pad_device_set(int player, const char *v);
 /* buttons=: 5 or 6, the layout the game plays with */
 int  port_buttons(void);
 void port_buttons_set(int n);
+int  port_buttons_cfg(void);
 /* umk3.ini's full path, "" when there is none */
 const char *port_ini_path(void);
 /* language=: "" (the system's), EN, ES, FR, DE, IT, KO or ZH; setting it

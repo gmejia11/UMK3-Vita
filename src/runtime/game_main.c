@@ -2760,6 +2760,9 @@ void port_buttons_set(int n)
     Settings[4] = n;
 }
 
+/* The layout buttons= asks for, 0 when nothing does (the game's own setting holds). */
+int port_buttons_cfg(void) { return g_cfg_buttons; }
+
 const char *port_ini_path(void) { return g_ini_path; }
 
 /* language= (port): "" follows the system. Changed from the settings menu,
@@ -2896,6 +2899,10 @@ int main(int argc, char **argv)
             }
         }
     }
+#else
+    /* The Vita has no /proc/self/exe; the game's folder is always this one.
+     * Without it the settings menu had nowhere to save. */
+    read_config("ux0:data/umk3/");
 #endif
     if (g_cfg_lang[0] && !getenv("UMK3_LANG"))
         setenv("UMK3_LANG", g_cfg_lang, 1);

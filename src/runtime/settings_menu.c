@@ -2021,6 +2021,11 @@ static void save_ini(void)
     put("smooth_models", "%d", port_smooth_models);
     put("sharp_edge_angle", "%d", (int)(port_sharp_angle + 0.5f));
     put("sharp_edge_strength", "%d", (int)(port_sharp_strength * 100.0f + 0.5f));
+#ifdef UMK3_VITA
+    /* only when it was chosen in this menu or by a cfg: otherwise any other
+     * change saved here would pin the layout over OPTIONS > CONTROLS */
+    if (port_buttons_cfg())
+#endif
     put("buttons", "%d", port_buttons());
     {
         static const char *const st[5] = { "auto", "xbox", "ps5", "nintendo", "ps4" };

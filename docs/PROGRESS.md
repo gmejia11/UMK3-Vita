@@ -4,6 +4,16 @@
 
 ---
 
+## PS Vita: the settings menu is saved, `umk3.ini` (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+`game_main.c` left `read_config` out on the Vita, so `umk3.ini` was never read and the settings menu had no path to save to: whatever
+was changed there was lost on closing the game. It is now `ux0:data/umk3/umk3.ini`. `buttons=` is written only when the layout was
+chosen in that menu, so that saving something else does not pin it over OPTIONS > CONTROLS. `vita.cfg` still wins where both have a key.
+
+- Vita3K: ON-SCREEN CONTROLS set to HIDDEN in the menu, saved, still hidden after starting again. With them hidden: the fight, pause,
+  moves list and main menu work by pad. The hidden buttons still answer to touch (the port's own design, `DrawControls`).
+- TEXTURES > QUALITY now persists too: MAX is not for the Vita (it decodes every texture and builds mipmaps); deleting `umk3.ini` undoes it.
+
 ## PS Vita: pack files kept in memory (2026-12-30, Claude Opus 5.6) -- run on the user's Vita
 
 **On the console** (six minutes, four fights, `msaa=4`, no crash): back to the menus 6.2 -> 1.9-2.0 s, all 411 opens from memory in 0.39 s;
