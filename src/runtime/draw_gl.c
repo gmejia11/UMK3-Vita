@@ -257,8 +257,18 @@ static int try_one(const char *full, LimeImage *out)
     uint8_t *px = NULL;
     int w = 0, h = 0;
 
+#ifdef UMK3_VITA
+    {   /* a .png is never a PVR inside: not read twice from the card */
+        const char *dot = strrchr(full, '.');
+        if (dot && _stricmp(dot, ".png") == 0)
+            memset(out, 0, sizeof *out);
+        else if (lime_pvr_load(full, out))
+            return 1;
+    }
+#else
     if (lime_pvr_load(full, out))
         return 1;
+#endif
     if (lime_png_load(full, &px, &w, &h)) {
         out->rgba = px;
         out->width = w;

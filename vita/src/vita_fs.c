@@ -302,7 +302,9 @@ static void pak_keep(int i, const unsigned char *data) {
  *    for is freed, and the list is written again if the game opened something that was not in it. prefetch=0 turns it off.
  *    Then the same for the first fight, while the player is in the menus (fight.lst): of some 570 files it reads from the card
  *    about 410 are the same whoever fights and wherever. The list starts as what a fight's load opened, less what has a
- *    fighter's name (sounds aside), and each start-up keeps only what its own first fight opened too, so other stages' files drop out. */
+ *    fighter's name (sounds aside), and each start-up keeps only what its own first fight opened too, so other stages' files drop out.
+ *    And before every fight, the two fighters' own files (pf_watch): the player's from the moment the fighter is chosen, the
+ *    rival's from the tower or the VS screen. Those are found by name: jax_decap.scene, mileena_suk_jax.scene. */
 static const char *const g_pf_lists[2] = { ROOT "preload.lst", ROOT "fight.lst" };
 #define PF_MAX  (32u << 20)
 enum { PF_NONE, PF_READING, PF_READY, PF_TAKEN };   /* under g_lock */
@@ -311,8 +313,8 @@ static unsigned char **g_pf_buf;
 static uint32_t *g_pf_rec, g_pf_nrec;               /* what this start-up opened, in order */
 static unsigned char *g_pf_seen, *g_pf_listed;
 static volatile int g_pf_over;
-static volatile int g_pf_phase;                     /* 0 the first load, 1 the first fight, 2 finished */
-static volatile int g_pf_rec_on = 1;                /* noting what is opened: always in phase 0, during a load in phase 1 */
+static volatile int g_pf_phase;                     /* 0 the first load, 1 the first fight, 2 later ones */
+static volatile int g_pf_rec_on = 1;                /* noting what is opened: always in phase 0, then during a load */
 static volatile uint32_t g_pf_held;                 /* bytes waiting in malloc memory */
 volatile unsigned vita_pf_files, vita_pf_kb, vita_pf_used, vita_pf_done_ms;   /* for the log */
 
@@ -332,6 +334,12 @@ static void pf_note(int i) {               /* with g_lock held */
   if (g_pf_rec_on && !g_pf_seen[i]) { g_pf_seen[i] = 1; g_pf_rec[g_pf_nrec++] = (uint32_t)i; }
 }
 
+/* The game opens these twice in a row. */
+static int pf_twice(int i) {
+  const char *dot = strrchr(g_pak_names + g_pak_e[i].name, '.');
+  return g_pak_e[i].size && dot && (!strcmp(dot, ".meshset") || !strcmp(dot, ".lighting"));
+}
+
 /* The game wants entry i: its contents if they were read ahead (the caller's to free), or NULL. */
 static unsigned char *pf_take(int i) {
   unsigned char *b = NULL;
@@ -341,6 +349,12 @@ static unsigned char *pf_take(int i) {
     if (g_pf[i] != PF_READING) break;
     unlock();
     sceKernelDelayThread(200);             /* half read: the rest comes sooner than reading it again */
+  }
+  if (g_pf[i] == PF_READY && pf_twice(i)) {    /* a copy, and the file stays for the next time */
+    if ((b = (unsigned char *)malloc(g_pak_e[i].size)) != NULL) { sceClibMemcpy(b, g_pf_buf[i], g_pak_e[i].size); vita_pf_used++; }
+    pf_note(i);
+    unlock();                              /* only now: pf_watch may free it */
+    return b;
   }
   if (g_pf[i] == PF_READY) { b = g_pf_buf[i]; g_pf_buf[i] = NULL; g_pf_held -= g_pak_e[i].size; vita_pf_used++; }
   g_pf[i] = PF_TAKEN;
@@ -443,6 +457,26 @@ static void png_start(const char *list) {  /* list: the text of preload.lst */
   sceKernelStartThread(t, 0, NULL);
 }
 
+static void pf_read_one(int i, int keep) { /* keep: with the copies in memory, if it is not a texture and there is room */
+  const pak_ent_t *e = &g_pak_e[i];
+  if (g_pf_phase && !g_pf_rec_on) sceKernelDelayThread(2000);   /* the menus and their music are running */
+  while (g_pf_held + e->size > PF_MAX && !g_pf_over) sceKernelDelayThread(5000);
+  lock();
+  int mine = !g_pf_over && g_pf[i] == PF_NONE && !(g_pak_ram && g_pak_ram[i]);
+  if (mine) g_pf[i] = PF_READING;
+  unlock();
+  if (!mine) return;
+  unsigned char *b = (unsigned char *)malloc(e->size ? e->size : 1);
+  int ok = b && pak_pread(e, b);
+  if (ok) { vita_pf_files++; vita_pf_kb += (e->size + 1023) >> 10; if (keep) pak_keep(i, b); }
+  if (!ok || (g_pak_ram && g_pak_ram[i])) { free(b); b = NULL; }   /* failed, or a copy serves it */
+  lock();
+  g_pf_buf[i] = b;
+  if (b) g_pf_held += e->size;
+  g_pf[i] = b ? PF_READY : PF_NONE;
+  unlock();
+}
+
 static void pf_read_list(const char *file) {
   SceUID fd = sceIoOpen(file, SCE_O_RDONLY, 0);
   if (fd < 0) return;                      /* the first time there is none */
@@ -460,24 +494,8 @@ static void pf_read_list(const char *file) {
       snprintf(q, sizeof q, ROOT "%s", l);
       int i = pak_find(q);
       if (i < 0) continue;
-      const pak_ent_t *e = &g_pak_e[i];
       g_pf_listed[i] = 1;
-      if (g_pf_phase == 1 && !g_pf_rec_on) sceKernelDelayThread(2000);   /* the menus and their music are running */
-      while (g_pf_held + e->size > PF_MAX && !g_pf_over) sceKernelDelayThread(5000);
-      lock();
-      int mine = !g_pf_over && g_pf[i] == PF_NONE && !(g_pak_ram && g_pak_ram[i]);
-      if (mine) g_pf[i] = PF_READING;
-      unlock();
-      if (!mine) continue;
-      unsigned char *b = (unsigned char *)malloc(e->size ? e->size : 1);
-      int ok = b && pak_pread(e, b);
-      if (ok) { vita_pf_files++; vita_pf_kb += (e->size + 1023) >> 10; pak_keep(i, b); }
-      if (!ok || (g_pak_ram && g_pak_ram[i])) { free(b); b = NULL; }   /* failed, or a copy serves it */
-      lock();
-      g_pf_buf[i] = b;
-      if (b) g_pf_held += e->size;
-      g_pf[i] = b ? PF_READY : PF_NONE;
-      unlock();
+      pf_read_one(i, 1);
     }
   }
   free(s);
@@ -524,14 +542,75 @@ static void pf_write_list(int phase) {     /* g_pf_over is set: nothing else tou
   free(s);
 }
 
+/* The fighters as PlayerDefs numbers them, by the name their files have. */
+static const char *const g_who[26] = {
+  "kano", "sonya", "jax", "nightwolf", "subzero", "stryker", "sindel", "sektor", "cyrax", "kunglao", "kabal", "sheeva",
+  "shangtsung", "liukang", "smoke", "kitana", "jade", "mileena", "scorpion", "reptile", "ermac", "oldsubzero", "oldsmoke",
+  "noobsaibot", "motaro", "shaokahn" };
+
+/* Whether a fight with `who` in it loads entry i: what is his (jax_decap) and what is done to him (mileena_suk_jax), not what
+ * he does to others (jax_dice_kano). Scenes and what goes with them only. A name missed is read by the game as ever. */
+static int pf_his(int i, const char *who) {
+  static const char *const ext[] = { "scene", "offsets", "lights", "lighting", "meshset", "events" };
+  static const char *const stage[] = { "lair_", "subway_", "stryker_tazer_", "animality_" };   /* loaded elsewhere, or never */
+  const char *me = strrchr(g_pak_names + g_pak_e[i].name, '/'), *dot, *last;
+  size_t n = strlen(who);
+  unsigned k;
+  if (!me || !(dot = strrchr(++me, '.'))) return 0;
+  for (k = 0; k < 6 && strcmp(dot + 1, ext[k]); k++) ;
+  if (k == 6) return 0;
+  for (k = 0; k < 4; k++) if (strncmp(me, stage[k], strlen(stage[k])) == 0) return 0;
+  for (last = dot; last > me && last[-1] != '_'; last--) ;
+  if (last == me) return 0;
+  if ((size_t)(dot - last) == n && strncmp(last, who, n) == 0) return 1;
+  if (strncmp(me, who, n) || me[n] != '_') return 0;
+  for (k = 0; k < 26; k++)
+    if (strlen(g_who[k]) == (size_t)(dot - last) && strncmp(last, g_who[k], (size_t)(dot - last)) == 0) return 0;
+  return 1;
+}
+
+/* Until the next fight is loaded: keeps the files of the fighters it will have at hand. */
+static void pf_watch(void) {
+  extern int CurrentTask, FE_CurrentTask, Stage;
+  extern long Character1, Character2, GameMode, Destiny, OpponentTowerList[];
+  int have[2] = { -1, -1 };
+  while (!g_pf_over) {
+    int want[2] = { have[0], have[1] }, fe = FE_CurrentTask;
+    if (CurrentTask == 3) {                /* the front end */
+      want[0] = (int)Character1;
+      if (fe == 34) want[1] = (int)Character2;                       /* FE_Task_VS_Screen */
+      else if (fe == 28 && GameMode == 0) {                          /* FE_Task_Tower: FE_Task_VS_Screen_Init's rule */
+        long at = (Destiny < 0 ? 0 : Destiny) * 11 + Stage;
+        if (at >= 0 && at < 104) want[1] = (int)OpponentTowerList[at];
+      }
+    }
+    sceKernelDelayThread(50000);
+    for (int p = 0; p < 2 && !g_pf_over; p++) {
+      if (want[p] == have[p] || want[p] < 0 || want[p] >= 26) continue;
+      int old = have[p];
+      have[p] = want[p];
+      if (have[0] == have[1]) continue;    /* read already */
+      for (uint32_t i = 0; i < g_pak_n && !g_pf_over; i++) {
+        if (old >= 0 && old != have[1 - p] && g_pf[i] == PF_READY && pf_his((int)i, g_who[old]) && !g_pf_listed[i]) {
+          lock();                          /* another was chosen in his place */
+          if (g_pf[i] == PF_READY) { free(g_pf_buf[i]); g_pf_buf[i] = NULL; g_pf_held -= g_pak_e[i].size; g_pf[i] = PF_NONE; }
+          unlock();
+        }
+        if (pf_his((int)i, g_who[have[p]])) pf_read_one((int)i, 0);
+      }
+    }
+  }
+}
+
 static int pf_thread(SceSize a, void *b) {
   extern int vita_core4_join(const char *name, int level, int only4);
   (void)a; (void)b;
   vita_core4_join("readahead", 2, 0);
-  for (int phase = 0; phase < 2; phase++) {
+  for (int phase = 0; ; phase = phase ? 2 : 1) {
     unsigned long long t0 = sceKernelGetProcessTimeWide();
-    pf_read_list(g_pf_lists[phase]);
+    if (phase < 2) pf_read_list(g_pf_lists[phase]);
     vita_pf_done_ms = (unsigned)((sceKernelGetProcessTimeWide() - t0) / 1000ull);
+    if (phase) pf_watch();
     while (!g_pf_over) sceKernelDelayThread(50000);
     sceKernelDelayThread(100000);          /* an open that was under way */
     while (g_png_running) sceKernelDelayThread(10000);
@@ -543,25 +622,25 @@ static int pf_thread(SceSize a, void *b) {
     free(g_png_out); g_png_out = NULL;
     g_png_n = 0;
     unlock();
-    pf_write_list(phase);
+    if (phase < 2) pf_write_list(phase);
     lock();
     memset((void *)g_pf, PF_NONE, g_pak_n);
     memset(g_pf_seen, 0, g_pak_n);
     memset(g_pf_listed, 0, g_pak_n);
     g_pf_nrec = 0; g_pf_held = 0; g_pf_rec_on = 0;
     vita_pf_files = vita_pf_kb = vita_pf_used = vita_pf_done_ms = vita_png_done = vita_png_used = 0;
-    g_pf_phase = phase + 1;
-    if (phase == 0) g_pf_over = 0;         /* the last time it stays: pf_take and vita_png_take do nothing */
+    g_pf_phase = phase ? 2 : 1;
+    g_pf_over = 0;
     unlock();
   }
-  return sceKernelExitDeleteThread(0);
+  return 0;
 }
 
 /* A load begins, and ends (vita_log.c). The end answers 1 when what was being read ahead was for it. */
-void vita_prefetch_load(void) { if (g_pf && !g_pf_over && g_pf_phase == 1) g_pf_rec_on = 1; }
+void vita_prefetch_load(void) { if (g_pf && !g_pf_over && g_pf_phase) g_pf_rec_on = 1; }
 int vita_prefetch_end(const char *what) {
   if (!g_pf || g_pf_over) return 0;
-  if (g_pf_phase == 1 && strcmp(what, "fight") != 0) {   /* the menus again, before any fight: not this list's */
+  if (g_pf_phase && strcmp(what, "fight") != 0) {   /* the menus again: not what is being read for */
     lock();
     g_pf_rec_on = 0; g_pf_nrec = 0; memset(g_pf_seen, 0, g_pak_n);
     unlock();

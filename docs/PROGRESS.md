@@ -4,7 +4,21 @@
 
 ---
 
-## PS Vita: the first fight's common files read in the menus (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: the two fighters' files read before each fight (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+`pf_watch` (`vita_fs.c`): the player's fighter from `Character1`, the rival's from the tower or the VS screen; their files are found by
+name (`jax_decap`, `mileena_suk_jax`; about 120 of the 160 left to a fight, and some 20 that it does not want), kept in malloc memory and
+freed when the fight has loaded. Also: meshsets and lightings are opened twice by the game, and are now served from memory both times;
+a .png is no longer opened as a PVR first. Same `prefetch=`.
+
+- Vita3K, through the VS screen: files the first fight reads from the card 53 (stage, textures), not some 550; a second fight with the
+  same fighters and stage, none. A test build compared 2400 files with the originals, none different. Highest heap 40 MB of 96.
+- To look at on the console: `LOAD fight` and `read ahead (fight):`, and whether the tower and VS screens stay smooth.
+
+## PS Vita: the first fight's common files read in the menus (2026-12-30, Claude Opus 5.6) -- its first start only on a Vita
+
+**On the console** (one start, five fights, 80 periods of 2 s in fights at 60 fps, no crash): there was no `fight.lst` yet, so nothing was
+read ahead; first fight 3.84 s, later ones 2.2-2.8 s, 1.0-1.5 of them the card.
 
 Three scripted fights read 552-591 files each from the card, 412 of them the same in all (302 sounds; blood, effects, HUD): 9 MB, but
 small files, and on the console the card takes some 5 ms a file. After the first menus load `vita_fs.c` reads them on another core
@@ -14,7 +28,6 @@ after a fighter; each later start-up keeps only what its own first fight opened 
 - Vita3K: files left for the first fight to read from the card, about 160 rather than 554 (Scorpion, Reptile, stage 3). A test build
   compared 1150 files and 84 pictures a session with the originals: none different. The list settles at 466 entries on the second start.
 - To look at on the console: `LOAD fight`, the first one of the SECOND start, and `read ahead (fight):`. It was 4.0-5.0 s.
-- Next, if it is worth it: the two chosen fighters' own files (some 110, 7-12 MB), read while the tower or VS screen shows.
 
 ## PS Vita: the start-up pictures decoded during the logos (2026-12-30, Claude Opus 5.6) -- run on the user's Vita
 
