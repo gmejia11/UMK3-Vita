@@ -299,8 +299,11 @@ static void pak_keep(int i, const unsigned char *data) {
  *    logos in which the card is idle. What a start-up opens, in its order, is noted in preload.lst; the next start-up reads
  *    those files on another core meanwhile. What goes to the copies above goes there; the rest (textures) waits in malloc
  *    memory, PF_MAX at most, and is handed to the game as it is when it asks. All of it ends with that load: what nobody asked
- *    for is freed, and the list is written again if the game opened something that was not in it. prefetch=0 turns it off. */
-#define PF_LIST ROOT "preload.lst"
+ *    for is freed, and the list is written again if the game opened something that was not in it. prefetch=0 turns it off.
+ *    Then the same for the first fight, while the player is in the menus (fight.lst): of some 570 files it reads from the card
+ *    about 410 are the same whoever fights and wherever. The list starts as what a fight's load opened, less what has a
+ *    fighter's name (sounds aside), and each start-up keeps only what its own first fight opened too, so other stages' files drop out. */
+static const char *const g_pf_lists[2] = { ROOT "preload.lst", ROOT "fight.lst" };
 #define PF_MAX  (32u << 20)
 enum { PF_NONE, PF_READING, PF_READY, PF_TAKEN };   /* under g_lock */
 static volatile unsigned char *g_pf;                /* each entry's state; NULL = no read ahead */
@@ -308,6 +311,8 @@ static unsigned char **g_pf_buf;
 static uint32_t *g_pf_rec, g_pf_nrec;               /* what this start-up opened, in order */
 static unsigned char *g_pf_seen, *g_pf_listed;
 static volatile int g_pf_over;
+static volatile int g_pf_phase;                     /* 0 the first load, 1 the first fight, 2 finished */
+static volatile int g_pf_rec_on = 1;                /* noting what is opened: always in phase 0, during a load in phase 1 */
 static volatile uint32_t g_pf_held;                 /* bytes waiting in malloc memory */
 volatile unsigned vita_pf_files, vita_pf_kb, vita_pf_used, vita_pf_done_ms;   /* for the log */
 
@@ -323,6 +328,10 @@ static int pak_pread(const pak_ent_t *e, unsigned char *to) {   /* 1 = all of it
   return 1;
 }
 
+static void pf_note(int i) {               /* with g_lock held */
+  if (g_pf_rec_on && !g_pf_seen[i]) { g_pf_seen[i] = 1; g_pf_rec[g_pf_nrec++] = (uint32_t)i; }
+}
+
 /* The game wants entry i: its contents if they were read ahead (the caller's to free), or NULL. */
 static unsigned char *pf_take(int i) {
   unsigned char *b = NULL;
@@ -335,7 +344,7 @@ static unsigned char *pf_take(int i) {
   }
   if (g_pf[i] == PF_READY) { b = g_pf_buf[i]; g_pf_buf[i] = NULL; g_pf_held -= g_pak_e[i].size; vita_pf_used++; }
   g_pf[i] = PF_TAKEN;
-  if (!g_pf_seen[i]) { g_pf_seen[i] = 1; g_pf_rec[g_pf_nrec++] = (uint32_t)i; }
+  pf_note(i);
   unlock();
   return b;
 }
@@ -345,6 +354,7 @@ static unsigned char *pf_take(int i) {
 static volatile unsigned char *g_png;
 static struct { unsigned char *px; int w, h; } *g_png_out;
 static int *g_png_list, g_png_n;           /* entries to decode, in the list's order */
+static volatile int g_png_running;
 volatile unsigned vita_png_done, vita_png_used;
 int __real_lime_png_load(const void *path, void *px, void *w, void *h);
 
@@ -375,6 +385,8 @@ static int png_thread(SceSize a, void *b) {
   for (int k = 0; k < g_png_n; k++)
     if (g_png[g_png_list[k]] == PF_READY) { free(g_png_out[k].px); g_png_out[k].px = NULL; g_png[g_png_list[k]] = PF_TAKEN; }
   unlock();
+  __sync_synchronize();
+  g_png_running = 0;
   return sceKernelExitDeleteThread(0);
 }
 
@@ -396,6 +408,7 @@ int vita_png_take(const char *path, unsigned char **px, int *w, int *h) {
         g_png_out[k].px = NULL; got = 1; vita_png_used++;
       }
   g_png[i] = PF_TAKEN;
+  if (got) pf_note(i);                     /* the file itself was opened by png_thread, perhaps before the load */
   unlock();
   return got;
 }
@@ -407,7 +420,8 @@ static void png_start(const char *list) {  /* list: the text of preload.lst */
   for (const char *p = list; (p = strstr(p, ".png\n")) != NULL; p += 5) most++;
   g_png_list = (int *)malloc((size_t)(most + 1) * sizeof *g_png_list);
   g_png_out = calloc((size_t)most + 1, sizeof *g_png_out);
-  if (!most || !st || !g_png_list || !g_png_out) return;
+  g_png_n = 0;
+  if (!most || !st || !g_png_list || !g_png_out) { free((void *)st); return; }
   for (const char *l = list; *l && g_png_n < most;) {
     const char *e = strchr(l, '\n');
     size_t n = e ? (size_t)(e - l) : strlen(l);
@@ -422,14 +436,15 @@ static void png_start(const char *list) {  /* list: the text of preload.lst */
     l = e + 1;
   }
   SceUID t = sceKernelCreateThread("umk3_png", png_thread, 0x10000100, 0x10000, 0, vita_helper_cores(), NULL);
-  if (t < 0) return;
+  if (t < 0) { free((void *)st); return; }
+  g_png_running = 1;
   __sync_synchronize();
   g_png = st;
   sceKernelStartThread(t, 0, NULL);
 }
 
-static void pf_read_list(void) {
-  SceUID fd = sceIoOpen(PF_LIST, SCE_O_RDONLY, 0);
+static void pf_read_list(const char *file) {
+  SceUID fd = sceIoOpen(file, SCE_O_RDONLY, 0);
   if (fd < 0) return;                      /* the first time there is none */
   int size = (int)sceIoLseek(fd, 0, SCE_SEEK_END), n = 0;
   char *s = size > 0 && size < (1 << 20) ? (char *)malloc((size_t)size + 1) : NULL;
@@ -447,6 +462,7 @@ static void pf_read_list(void) {
       if (i < 0) continue;
       const pak_ent_t *e = &g_pak_e[i];
       g_pf_listed[i] = 1;
+      if (g_pf_phase == 1 && !g_pf_rec_on) sceKernelDelayThread(2000);   /* the menus and their music are running */
       while (g_pf_held + e->size > PF_MAX && !g_pf_over) sceKernelDelayThread(5000);
       lock();
       int mine = !g_pf_over && g_pf[i] == PF_NONE && !(g_pak_ram && g_pak_ram[i]);
@@ -467,34 +483,92 @@ static void pf_read_list(void) {
   free(s);
 }
 
+/* Whether a fighter's name is in entry i's: the names are those of res/<name>_standard.scene. */
+static int pf_of_fighter(int i) {
+  static const char tail[] = "_standard.scene";
+  const char *me = g_pak_names + g_pak_e[i].name, *dot = strrchr(me, '.');
+  if (dot && !strcmp(dot, ".wav")) return 0;   /* every fight loads everybody's: jaxwins.wav */
+  for (uint32_t k = 0; k < g_pak_n; k++) {
+    const char *n = g_pak_names + g_pak_e[k].name;
+    size_t len = strlen(n);
+    char who[64];
+    if (len <= 4 + sizeof tail - 1 || strncmp(n, "res/", 4) || strcmp(n + len - (sizeof tail - 1), tail)) continue;
+    len -= 4 + sizeof tail - 1;
+    if (len >= sizeof who) continue;
+    memcpy(who, n + 4, len);
+    who[len] = 0;
+    if (strstr(me, who)) return 1;
+  }
+  return 0;
+}
+
+static void pf_write_list(int phase) {     /* g_pf_over is set: nothing else touches the arrays */
+  uint32_t listed = 0, both = 0, n = 0;
+  size_t cap = 1, len = 0;
+  for (uint32_t i = 0; i < g_pak_n; i++) listed += g_pf_listed[i];
+  for (uint32_t k = 0; k < g_pf_nrec; k++) both += g_pf_listed[g_pf_rec[k]];
+  int anew = phase == 0 || both < 50;      /* none yet, or useless */
+  if (!g_pf_nrec || (phase == 0 ? both == g_pf_nrec : !anew && both == listed)) return;
+  for (uint32_t k = 0; k < g_pf_nrec; k++) {
+    uint32_t i = g_pf_rec[k];
+    if (phase == 1 && (anew ? pf_of_fighter((int)i) : !g_pf_listed[i])) continue;
+    g_pf_rec[n++] = i;
+    cap += strlen(g_pak_names + g_pak_e[i].name) + 1;
+  }
+  char *s = (char *)malloc(cap);
+  if (!s) return;
+  for (uint32_t k = 0; k < n; k++) len += (size_t)sprintf(s + len, "%s\n", g_pak_names + g_pak_e[g_pf_rec[k]].name);
+  sceIoRemove(g_pf_lists[phase]);          /* a shorter list over a longer one kept the old one's end (Vita3K ignores TRUNC) */
+  SceUID fd = sceIoOpen(g_pf_lists[phase], SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0666);
+  if (fd >= 0) { sceIoWrite(fd, s, (SceSize)len); sceIoClose(fd); }
+  free(s);
+}
+
 static int pf_thread(SceSize a, void *b) {
   extern int vita_core4_join(const char *name, int level, int only4);
-  unsigned long long t0 = sceKernelGetProcessTimeWide();
   (void)a; (void)b;
   vita_core4_join("readahead", 2, 0);
-  pf_read_list();
-  vita_pf_done_ms = (unsigned)((sceKernelGetProcessTimeWide() - t0) / 1000ull);
-  while (!g_pf_over) sceKernelDelayThread(50000);
-  sceKernelDelayThread(100000);            /* an open that was under way */
-  int fresh = 0;
-  lock();
-  for (uint32_t i = 0; i < g_pak_n; i++)
-    if (g_pf[i] == PF_READY) { free(g_pf_buf[i]); g_pf_buf[i] = NULL; g_pf[i] = PF_NONE; }
-  g_pf_held = 0;
-  for (uint32_t k = 0; k < g_pf_nrec; k++) fresh += !g_pf_listed[g_pf_rec[k]];
-  unlock();
-  if (fresh) {
-    size_t cap = 0, n = 0;
-    for (uint32_t k = 0; k < g_pf_nrec; k++) cap += strlen(g_pak_names + g_pak_e[g_pf_rec[k]].name) + 1;
-    char *s = (char *)malloc(cap + 1);
-    if (s) {
-      for (uint32_t k = 0; k < g_pf_nrec; k++) n += (size_t)sprintf(s + n, "%s\n", g_pak_names + g_pak_e[g_pf_rec[k]].name);
-      SceUID fd = sceIoOpen(PF_LIST, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0666);
-      if (fd >= 0) { sceIoWrite(fd, s, (SceSize)n); sceIoClose(fd); }
-      free(s);
-    }
+  for (int phase = 0; phase < 2; phase++) {
+    unsigned long long t0 = sceKernelGetProcessTimeWide();
+    pf_read_list(g_pf_lists[phase]);
+    vita_pf_done_ms = (unsigned)((sceKernelGetProcessTimeWide() - t0) / 1000ull);
+    while (!g_pf_over) sceKernelDelayThread(50000);
+    sceKernelDelayThread(100000);          /* an open that was under way */
+    while (g_png_running) sceKernelDelayThread(10000);
+    lock();
+    for (uint32_t i = 0; i < g_pak_n; i++)
+      if (g_pf_buf[i]) { free(g_pf_buf[i]); g_pf_buf[i] = NULL; }
+    free((void *)g_png); g_png = NULL;
+    free(g_png_list); g_png_list = NULL;
+    free(g_png_out); g_png_out = NULL;
+    g_png_n = 0;
+    unlock();
+    pf_write_list(phase);
+    lock();
+    memset((void *)g_pf, PF_NONE, g_pak_n);
+    memset(g_pf_seen, 0, g_pak_n);
+    memset(g_pf_listed, 0, g_pak_n);
+    g_pf_nrec = 0; g_pf_held = 0; g_pf_rec_on = 0;
+    vita_pf_files = vita_pf_kb = vita_pf_used = vita_pf_done_ms = vita_png_done = vita_png_used = 0;
+    g_pf_phase = phase + 1;
+    if (phase == 0) g_pf_over = 0;         /* the last time it stays: pf_take and vita_png_take do nothing */
+    unlock();
   }
   return sceKernelExitDeleteThread(0);
+}
+
+/* A load begins, and ends (vita_log.c). The end answers 1 when what was being read ahead was for it. */
+void vita_prefetch_load(void) { if (g_pf && !g_pf_over && g_pf_phase == 1) g_pf_rec_on = 1; }
+int vita_prefetch_end(const char *what) {
+  if (!g_pf || g_pf_over) return 0;
+  if (g_pf_phase == 1 && strcmp(what, "fight") != 0) {   /* the menus again, before any fight: not this list's */
+    lock();
+    g_pf_rec_on = 0; g_pf_nrec = 0; memset(g_pf_seen, 0, g_pak_n);
+    unlock();
+    return 0;
+  }
+  g_pf_over = 1;
+  return 1;
 }
 
 void vita_prefetch_start(int on) {         /* after vita_pak_cache_init, whose memory it fills */
@@ -514,7 +588,6 @@ void vita_prefetch_start(int on) {         /* after vita_pak_cache_init, whose m
   __sync_synchronize();
   sceKernelStartThread(t, 0, NULL);
 }
-void vita_prefetch_end(void) { g_pf_over = 1; }   /* the first load is over */
 
 static FILE *pak_open(int i, const char *mode) {
   const pak_ent_t *e = &g_pak_e[i];

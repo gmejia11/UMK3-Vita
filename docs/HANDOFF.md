@@ -13,7 +13,7 @@ it cured both (35 -> 9.4 s, 57 MB of video memory free). The user confirms it lo
 merged to `main`. `msaa=2` and `4` both hold 60 fps on the console;
 4 is the default, at the user's word. Files read from `umk3.pak` are now kept in
 memory: back to the menus 6.2 -> 1.9 s on the console. Only the first load of the menus (8.7 s) still waits for the card. Branch `vita-ini`: `umk3.ini` read and
-saved on the Vita, and VIDEO SETTINGS from 5 to 60 fps (the user reported it not working), 16:9 by default; branch `vita-prefetch` on top of it (LOCAL, the user asked not to push for now): the first load read during the logos; wait for the user to try it (ON-SCREEN CONTROLS hidden, kept after a restart), then merge and make the public VPK. Before that, reading
+saved on the Vita, and VIDEO SETTINGS from 5 to 60 fps (the user reported it not working), 16:9 by default; branch `vita-prefetch` on top of it (LOCAL, the user asked not to push for now): the first load read during the logos (9.1 -> 2.7 s on the console) and what every fight shares read in the menus (not yet run on one); wait for the user to try it (ON-SCREEN CONTROLS hidden, kept after a restart), then merge and make the public VPK. Before that, reading
 
 `vita/src/vita_core4.c`, `vita.cfg core4=`; docs/PROGRESS.md (top) has the details and the list of
 upstream fixes still to port. Next: ask the user for `vita_log.txt` with `prof=1`, with and without

@@ -4,6 +4,18 @@
 
 ---
 
+## PS Vita: the first fight's common files read in the menus (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+Three scripted fights read 552-591 files each from the card, 412 of them the same in all (302 sounds; blood, effects, HUD): 9 MB, but
+small files, and on the console the card takes some 5 ms a file. After the first menus load `vita_fs.c` reads them on another core
+(2 ms apart, the menus are running), from `ux0:data/umk3/fight.lst`. The first fight of a start-up writes that list, without files named
+after a fighter; each later start-up keeps only what its own first fight opened too, so it settles on the common ones. Same `prefetch=`.
+
+- Vita3K: files left for the first fight to read from the card, about 160 rather than 554 (Scorpion, Reptile, stage 3). A test build
+  compared 1150 files and 84 pictures a session with the originals: none different. The list settles at 466 entries on the second start.
+- To look at on the console: `LOAD fight`, the first one of the SECOND start, and `read ahead (fight):`. It was 4.0-5.0 s.
+- Next, if it is worth it: the two chosen fighters' own files (some 110, 7-12 MB), read while the tower or VS screen shows.
+
 ## PS Vita: the start-up pictures decoded during the logos (2026-12-30, Claude Opus 5.6) -- run on the user's Vita
 
 **On the console**, a start with the list there: `LOAD menus` 9.07 -> 2.69 s, that load over 16.3 s after the start and not 24.0; the card

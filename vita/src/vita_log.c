@@ -42,6 +42,7 @@ extern int vita_pak_loaded(void);
 static unsigned g_lb_open, g_lb_fail, g_lb_hits, g_lb_pakms, g_lb_ramhits, g_lb_ramms;
 static unsigned long long g_lb_us[10];
 void vita_load_begin(void) {
+  { extern void vita_prefetch_load(void); vita_prefetch_load(); }
   g_lb_open = vita_open_count; g_lb_fail = vita_open_fail; g_lb_hits = vita_pak_hits; g_lb_pakms = vita_pak_ms;
   g_lb_ramhits = vita_pak_ram_hits; g_lb_ramms = vita_pak_ram_ms;
   for (int i = 0; i < 10; i++) g_lb_us[i] = vita_prof_us[i];
@@ -59,16 +60,13 @@ void vita_load_end(const char *what, double secs) {
            (vita_prof_us[5] - g_lb_us[5]) / 1000ull, (vita_prof_us[6] - g_lb_us[6]) / 1000ull,
            (vita_prof_us[9] - g_lb_us[9]) / 1000ull);
   put(line);
-  {                                             /* the first load: the read ahead ends with it (vita_fs.c) */
+  {                                             /* what was read ahead for this load (vita_fs.c) */
     extern volatile unsigned vita_pf_files, vita_pf_kb, vita_pf_used, vita_pf_done_ms, vita_png_done, vita_png_used;
-    extern void vita_prefetch_end(void);
-    static int once;
-    if (!once) {
-      once = 1;
-      snprintf(line, sizeof line, "read ahead: %u files, %u MB, done in %u ms (0 = not yet), %u handed over; png: %u decoded, %u used; first load over at %llu ms\n",
-               vita_pf_files, vita_pf_kb >> 10, vita_pf_done_ms, vita_pf_used, vita_png_done, vita_png_used, sceKernelGetProcessTimeWide() / 1000ull);
+    extern int vita_prefetch_end(const char *what);
+    if (vita_prefetch_end(what)) {
+      snprintf(line, sizeof line, "read ahead (%s): %u files, %u MB, done in %u ms (0 = not yet), %u handed over; png: %u decoded, %u used; load over at %llu ms\n",
+               what, vita_pf_files, vita_pf_kb >> 10, vita_pf_done_ms, vita_pf_used, vita_png_done, vita_png_used, sceKernelGetProcessTimeWide() / 1000ull);
       put(line);
-      vita_prefetch_end();
     }
   }
 }
