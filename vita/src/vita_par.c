@@ -47,8 +47,8 @@ static int worker(SceSize args, void *argp) {
  * one below theirs: the sound mixer shares that core. */
 static volatile int g_w4;             /* 0 = asking, 1 = there, -1 = no */
 static int worker4(SceSize args, void *argp) {
-  extern int vita_core4_join(const char *name, int level);
-  int ok = vita_core4_join("decode", 2);
+  extern int vita_core4_join(const char *name, int level, int only4);
+  int ok = vita_core4_join("decode", 2, 1);
   g_w4 = ok ? 1 : -1;
   sceKernelSignalSema(g_ack, 1);
   if (!ok) return sceKernelExitDeleteThread(0);
@@ -57,13 +57,14 @@ static int worker4(SceSize args, void *argp) {
 }
 
 static void start(void) {
+  extern int vita_helper_cores(void);
   g_nw = 0;
   g_go = sceKernelCreateSema("umk3_par_go", 0, 0, 64, 0);
   g_ack = sceKernelCreateSema("umk3_par_ack", 0, 0, 64, 0);
   if (g_go < 0 || g_ack < 0) return;
   int prio = sceKernelGetThreadCurrentPriority();
   for (int i = 0; i < NW; i++) {
-    SceUID t = sceKernelCreateThread("umk3_par", worker, prio, 0x40000, 0, 0, 0);
+    SceUID t = sceKernelCreateThread("umk3_par", worker, prio, 0x40000, 0, vita_helper_cores(), 0);
     if (t < 0) break;
     sceKernelStartThread(t, 0, 0);
     g_nw++;

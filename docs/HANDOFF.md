@@ -10,7 +10,7 @@
 `vita/src/vita_core4.c`, `vita.cfg core4=`; docs/PROGRESS.md (top) has the details and the list of
 upstream fixes still to port. Next: ask the user for `vita_log.txt` with `prof=1`, with and without
 the plugin (`core4:` and `cores:` lines), and with `bloodpar=1` and `0` in a bloody fight (`build_us` in
-`drops:`).
+`drops:`). `cores=1` puts the game's thread alone on core 0; `cores=0` to compare.
 
 ## PS Vita (2026-11-14): batched blood drops, lighter log -- run on the user's Vita
 

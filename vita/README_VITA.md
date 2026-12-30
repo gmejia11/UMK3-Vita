@@ -66,8 +66,9 @@ One `key=value` per line; anything missing takes its default.
 | `rear` | 1 | Rear touch pad, top half only. 1 = anywhere there is the special button (S). 2 = top-left corner Run, top-right Special. 0 = off. |
 | `rearswap` | 0 | With `rear=2`, swaps the two corners. |
 | `par` | 0 | 1 = decode textures on 3 cores (`vita_par.c`). |
+| `cores` | 1 | The game's thread alone on core 0; sound, display queue, log, vitaGL's garbage collector and the workers on cores 1-2. 0 = any thread on any of the three, as before. |
 | `bloodpar` | 1 | With 256 blood drops or more in a frame, work out their vertices on cores 0-2 (no plugin needed). 0 = on the game's thread only. |
-| `core4` | 2 | Only with the CapUnlocker plugin (below): what runs on the 4th CPU core. 1 = the sound mixer. 2 = also the display queue, the log and, with `par=1`, one more texture decoding thread. 0 = off. |
+| `core4` | 2 | Only with the CapUnlocker plugin (below): what may also run on the 4th CPU core. 1 = the sound mixer. 2 = also the display queue, the log and, with `par=1`, one more texture decoding thread. 0 = off. |
 | `circular_pool_mb`, `legacy_pool_mb`, `ram_threshold_mb` | 12, 4, 8 | vitaGL memory pools. |
 | `log` | 1 | Periodic line in `vita_log.txt` every 2 s. The `LOAD` lines are always written. |
 | `prof` | 0 | Profiler: draw calls, timings, hitches, `drops:` line. |
@@ -80,16 +81,16 @@ One `key=value` per line; anything missing takes its default.
 
 The Vita gives a game three CPU cores and keeps the fourth for the system. With
 [CapUnlocker](https://github.com/GrapheneCt/CapUnlocker) (GrapheneCt) installed,
-the port moves background threads there (`core4`, above; `src/vita_core4.c`).
+the port lets background threads use it as well as cores 1-2 (`core4`, above; `src/vita_core4.c`).
 The game's own thread, where most of the work is, does not move, so do not
-expect a large change in frame rate. Without the plugin everything stays on
-cores 0-2, as before. Blood (`bloodpar`) uses cores 0-2 only: a frame waits for
+expect a large change in frame rate. Without the plugin they stay on
+cores 1-2. Blood (`bloodpar`) uses cores 0-2 only: a frame waits for
 it, and the system can hold a thread up on the 4th. **Not run on a Vita yet.**
 
 To install: copy `CapUnlocker.skprx` from its releases to `ur0:tai/`, add
 `ur0:tai/CapUnlocker.skprx` under `*KERNEL` in `ur0:tai/config.txt` (keep a copy
 of that file first: it is a kernel plugin) and reboot. `vita_log.txt` then says
-`core4: audio on core 3`; `stays on cores 0-2` means the system refused. If the
+`core4: audio may use core 3`; `no core 3` means the system refused. If the
 sound crackles, try `core4=1`, then `core4=0`.
 
 ## The log: `ux0:data/umk3/vita_log.txt`

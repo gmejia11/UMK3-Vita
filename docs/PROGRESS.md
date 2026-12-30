@@ -8,14 +8,19 @@
 
 Asked by the user, after Halo CE's Vita port (ChupathingyCE/halo-ce-vita, GPLv3: its way of
 asking was followed, its code was not copied). `vita/src/vita_core4.c`: the audio, display
-queue and log threads, and one more `par=1` worker, ask for affinity 0x80000, read it back and
-fall back when refused. `vita.cfg core4=0|1|2` (default 2). The plugin is not in the VPK. With
+queue and log threads ask for core 3 on top of their own cores (one more `par=1` worker, for core 3
+alone), read the mask back and fall back when refused. `vita.cfg core4=0|1|2` (default 2). The plugin is not in the VPK. With
 prof=1 the log has a `cores:` line (each core's and each thread's load).
 
 - Verified: the Vita build compiles with no warnings and the VPK packs. **Not run**: neither the
   plugin's core, nor the refusal without it, nor any gain. The game's thread does not move, so
   little is expected in frame rate; the `cores:` line in a bloody fight should say whether
   issue #1's slowdown is the game thread's CPU time (near 100%) or a wait (well under it).
+- **The game's thread alone on core 0** (`vita.cfg cores=1`, default), the rest on cores 1-2, plus core 3
+  with the plugin and never core 3 alone: the placement of the maintainer's own ports (Ridge Racer
+  Slipstream and Remastered; BioShock with `core3=1`). Halo Spartan Assault's notes, measured on a
+  console: particles shared among 2 workers, 9 -> 4 ms a frame, +3 fps; a third worker on cores 1-3 gave
+  nothing, so blood here has 2 workers and leaves core 3 out. **Not run on a Vita here.** `cores=0` undoes it.
 - **Blood vertices on cores 0-2** (`vita.cfg bloodpar=1`, default; no plugin needed). The batch in
   `draw_gl.c` now keeps each drop's arguments and works all the vertices out at the flush, shared by
   `vita_par_frame` (`vita_par.c`) from 256 drops up; GL calls stay on the game's thread. The pool's

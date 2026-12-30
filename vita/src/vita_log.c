@@ -85,8 +85,8 @@ static int log_thread(SceSize args, void *argp) {
   (void)args; (void)argp;
   char line[1536];
   for (;;) {
-    { extern volatile int vita_core4; extern int vita_core4_join(const char *name, int level); static int joined;
-      if (!joined && vita_core4 >= 0) { joined = 1; vita_core4_join("log", 2); } }   /* once vita.cfg has been read */
+    { extern volatile int vita_core4; extern int vita_core4_join(const char *name, int level, int only4); static int joined;
+      if (!joined && vita_core4 >= 0) { joined = 1; vita_core4_join("log", 2, 0); } }   /* once vita.cfg has been read */
     if (!vita_log_on) { sceKernelDelayThread(2 * 1000 * 1000); continue; }
     struct mallinfo mi = mallinfo();
     SceKernelThreadInfo ti;
