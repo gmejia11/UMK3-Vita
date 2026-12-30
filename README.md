@@ -80,6 +80,8 @@ The game has two layouts, as on iOS: **6 buttons**, like the arcade cabinet, and
 
 **Switching between 5 and 6 buttons:** in the game, **OPTIONS → CONTROLS**, tap the buttons box (it toggles 5 / 6 and is saved). To fix one layout instead, put `buttons=6` (or `buttons=5`) in `ux0:data/umk3/vita.cfg`.
 
+**Hiding the on-screen controls:** in the game, **SETTINGS → VIDEO SETTINGS → ON-SCREEN CONTROLS: HIDDEN**. It is saved; the buttons are not drawn but still answer to touch.
+
 **Rear touch pad:** touch anywhere on its top half for the special button; the lower half, where your fingers rest, does nothing. `rear=2` in `vita.cfg` gives the old layout (top-left corner = Run, top-right = Special) and `rear=0` turns it off.
 
 ### Credits
