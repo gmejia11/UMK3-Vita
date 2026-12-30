@@ -4,7 +4,21 @@
 
 ---
 
-## PS Vita: the first load read ahead, during the logos (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: log of the build with the read ahead (2026-12-30, Claude Opus 5.6)
+
+Five sessions in one `vita_log.txt`; only the last is of that build, and it is its FIRST start, so **the read ahead is still not measured**
+(`read ahead: 0 files`, no list yet; menus 9.07 s, 6.5 of them the card). Eight minutes, four fights, no crash.
+
+- Fights: 70 periods of 2 s, all at 60 fps, the game's thread 9.1 ms a frame (7.5-8.9 in the older sessions). The log does not say
+  which aspect ratio was in use.
+- Loads: first fight 4.1 s (3.0 the card), later ones 1.6-2.7 s, back to the menus 1.8 s.
+- **VIDEO SETTINGS was never slow on the console**: the old build's 1650 glEnd a picture ran at 60 fps there. The 5 fps below is
+  Vita3K's. What the user saw was more likely the rows that do nothing and, before `umk3.ini` was read, settings lost on closing.
+  The batching stays: 1650 calls a picture then, at most 72 in any screen of this log.
+- To look at: two PNG decodes of 1.9 s each at start-up (the first logo; the tick after the logos), and one GL_INVALID_ENUM a frame,
+  in the older sessions too.
+
+## PS Vita: the first load read ahead, during the logos (2026-12-30, Claude Opus 5.6) -- first start only on a Vita, see above
 
 The first load of the menus was the slowest left: 8.7 s on the console, 5.9 of them the card, after eight seconds of logos in which it
 is idle. `vita_fs.c` notes what a start-up opens (`ux0:data/umk3/preload.lst`) and the next one reads it on another core meanwhile
