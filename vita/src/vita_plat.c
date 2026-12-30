@@ -169,6 +169,7 @@ WEAK bool plat_open(const char *title, int width, int height) {
                   vita_msaa == 4 ? SCE_GXM_MULTISAMPLE_4X : vita_msaa == 2 ? SCE_GXM_MULTISAMPLE_2X : SCE_GXM_MULTISAMPLE_NONE);
   { extern void vita_core4_start(int level); vita_core4_start((int)cfg_mb("core4", 2)); }   /* CapUnlocker's 4th core (vita_core4.c) */
   { extern void vita_pak_cache_init(unsigned mb); vita_pak_cache_init(cfg_mb("pakcache_mb", 56)); }   /* pack files kept in memory (vita_fs.c) */
+  { extern void vita_prefetch_start(int on); vita_prefetch_start((int)cfg_mb("prefetch", 1)); }   /* the first load's files read during the logos */
   { extern volatile int vita_gl_ready; vita_gl_ready = 1; }   /* the log thread may now query vitaGL */
   { extern int vita_tables_ok; if (!vita_tables_ok) tables_missing(); }
   g_t0 = sceKernelGetProcessTimeWide();

@@ -295,26 +295,154 @@ static void pak_keep(int i, const unsigned char *data) {
   __sync_fetch_and_add(&vita_pak_ram_kb, need >> 10);
 }
 
+/* 5) READ AHEAD: the first load of the menus reads some 700 files, 5.9 s of its 8.7 on a real Vita, right after eight seconds of
+ *    logos in which the card is idle. What a start-up opens, in its order, is noted in preload.lst; the next start-up reads
+ *    those files on another core meanwhile. What goes to the copies above goes there; the rest (textures) waits in malloc
+ *    memory, PF_MAX at most, and is handed to the game as it is when it asks. All of it ends with that load: what nobody asked
+ *    for is freed, and the list is written again if the game opened something that was not in it. prefetch=0 turns it off. */
+#define PF_LIST ROOT "preload.lst"
+#define PF_MAX  (32u << 20)
+enum { PF_NONE, PF_READING, PF_READY, PF_TAKEN };   /* under g_lock */
+static volatile unsigned char *g_pf;                /* each entry's state; NULL = no read ahead */
+static unsigned char **g_pf_buf;
+static uint32_t *g_pf_rec, g_pf_nrec;               /* what this start-up opened, in order */
+static unsigned char *g_pf_seen, *g_pf_listed;
+static volatile int g_pf_over;
+static volatile uint32_t g_pf_held;                 /* bytes waiting in malloc memory */
+volatile unsigned vita_pf_files, vita_pf_kb, vita_pf_used, vita_pf_done_ms;   /* for the log */
+
+static int pak_pread(const pak_ent_t *e, unsigned char *to) {   /* 1 = all of it */
+  uint32_t got = 0;
+  while (got < e->size) {                  /* in pieces: sceIoPread does not promise to read it all at once */
+    uint32_t want = e->size - got;
+    if (want > (4u << 20)) want = 4u << 20;
+    int r = sceIoPread(g_pak_fd, to + got, want, (SceOff)e->off + got);
+    if (r <= 0) return 0;
+    got += (uint32_t)r;
+  }
+  return 1;
+}
+
+/* The game wants entry i: its contents if they were read ahead (the caller's to free), or NULL. */
+static unsigned char *pf_take(int i) {
+  unsigned char *b = NULL;
+  if (!g_pf || g_pf_over) return NULL;
+  for (;;) {
+    lock();
+    if (g_pf[i] != PF_READING) break;
+    unlock();
+    sceKernelDelayThread(200);             /* half read: the rest comes sooner than reading it again */
+  }
+  if (g_pf[i] == PF_READY) { b = g_pf_buf[i]; g_pf_buf[i] = NULL; g_pf_held -= g_pak_e[i].size; vita_pf_used++; }
+  g_pf[i] = PF_TAKEN;
+  if (!g_pf_seen[i]) { g_pf_seen[i] = 1; g_pf_rec[g_pf_nrec++] = (uint32_t)i; }
+  unlock();
+  return b;
+}
+
+static void pf_read_list(void) {
+  SceUID fd = sceIoOpen(PF_LIST, SCE_O_RDONLY, 0);
+  if (fd < 0) return;                      /* the first time there is none */
+  int size = (int)sceIoLseek(fd, 0, SCE_SEEK_END), n = 0;
+  char *s = size > 0 && size < (1 << 20) ? (char *)malloc((size_t)size + 1) : NULL;
+  if (s) n = sceIoPread(fd, s, (SceSize)size, 0);
+  sceIoClose(fd);
+  if (s && n > 0) {
+    s[n] = 0;
+    for (char *l = s, *next; l && *l && !g_pf_over; l = next) {
+      char q[300];
+      next = strchr(l, '\n');
+      if (next) *next++ = 0;
+      snprintf(q, sizeof q, ROOT "%s", l);
+      int i = pak_find(q);
+      if (i < 0) continue;
+      const pak_ent_t *e = &g_pak_e[i];
+      g_pf_listed[i] = 1;
+      while (g_pf_held + e->size > PF_MAX && !g_pf_over) sceKernelDelayThread(5000);
+      lock();
+      int mine = !g_pf_over && g_pf[i] == PF_NONE && !(g_pak_ram && g_pak_ram[i]);
+      if (mine) g_pf[i] = PF_READING;
+      unlock();
+      if (!mine) continue;
+      unsigned char *b = (unsigned char *)malloc(e->size ? e->size : 1);
+      int ok = b && pak_pread(e, b);
+      if (ok) { vita_pf_files++; vita_pf_kb += (e->size + 1023) >> 10; pak_keep(i, b); }
+      if (!ok || (g_pak_ram && g_pak_ram[i])) { free(b); b = NULL; }   /* failed, or a copy serves it */
+      lock();
+      g_pf_buf[i] = b;
+      if (b) g_pf_held += e->size;
+      g_pf[i] = b ? PF_READY : PF_NONE;
+      unlock();
+    }
+  }
+  free(s);
+}
+
+static int pf_thread(SceSize a, void *b) {
+  extern int vita_core4_join(const char *name, int level, int only4);
+  unsigned long long t0 = sceKernelGetProcessTimeWide();
+  (void)a; (void)b;
+  vita_core4_join("readahead", 2, 0);
+  pf_read_list();
+  vita_pf_done_ms = (unsigned)((sceKernelGetProcessTimeWide() - t0) / 1000ull);
+  while (!g_pf_over) sceKernelDelayThread(50000);
+  sceKernelDelayThread(100000);            /* an open that was under way */
+  int fresh = 0;
+  lock();
+  for (uint32_t i = 0; i < g_pak_n; i++)
+    if (g_pf[i] == PF_READY) { free(g_pf_buf[i]); g_pf_buf[i] = NULL; g_pf[i] = PF_NONE; }
+  g_pf_held = 0;
+  for (uint32_t k = 0; k < g_pf_nrec; k++) fresh += !g_pf_listed[g_pf_rec[k]];
+  unlock();
+  if (fresh) {
+    size_t cap = 0, n = 0;
+    for (uint32_t k = 0; k < g_pf_nrec; k++) cap += strlen(g_pak_names + g_pak_e[g_pf_rec[k]].name) + 1;
+    char *s = (char *)malloc(cap + 1);
+    if (s) {
+      for (uint32_t k = 0; k < g_pf_nrec; k++) n += (size_t)sprintf(s + n, "%s\n", g_pak_names + g_pak_e[g_pf_rec[k]].name);
+      SceUID fd = sceIoOpen(PF_LIST, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0666);
+      if (fd >= 0) { sceIoWrite(fd, s, (SceSize)n); sceIoClose(fd); }
+      free(s);
+    }
+  }
+  return sceKernelExitDeleteThread(0);
+}
+
+void vita_prefetch_start(int on) {         /* after vita_pak_cache_init, whose memory it fills */
+  extern int vita_helper_cores(void);
+  if (!on) return;
+  pak_find(ASSETS "x");                    /* opens the pack if nothing has */
+  if (g_pak_fd < 0) return;
+  volatile unsigned char *st = (volatile unsigned char *)calloc(g_pak_n, 1);
+  g_pf_seen = (unsigned char *)calloc(g_pak_n, 1);
+  g_pf_listed = (unsigned char *)calloc(g_pak_n, 1);
+  g_pf_buf = (unsigned char **)calloc(g_pak_n, sizeof *g_pf_buf);
+  g_pf_rec = (uint32_t *)malloc(g_pak_n * sizeof *g_pf_rec);
+  if (!st || !g_pf_seen || !g_pf_listed || !g_pf_buf || !g_pf_rec) return;
+  SceUID t = sceKernelCreateThread("umk3_readahead", pf_thread, 0x10000100, 0x4000, 0, vita_helper_cores(), NULL);
+  if (t < 0) return;
+  g_pf = st;
+  __sync_synchronize();
+  sceKernelStartThread(t, 0, NULL);
+}
+void vita_prefetch_end(void) { g_pf_over = 1; }   /* the first load is over */
+
 static FILE *pak_open(int i, const char *mode) {
   const pak_ent_t *e = &g_pak_e[i];
   unsigned long long t0 = sceKernelGetProcessTimeWide();
   pak_file_t *f = (pak_file_t *)malloc(sizeof *f);
   if (!f) return NULL;
   f->size = e->size; f->pos = 0;
-  f->buf = (unsigned char *)malloc(e->size ? e->size : 1);
-  if (!f->buf) { free(f); return NULL; }
-  uint32_t got = 0;
-  const unsigned char *kept = g_pak_ram ? g_pak_ram[i] : NULL;
-  if (kept) { __sync_synchronize(); sceClibMemcpy(f->buf, kept, e->size); got = e->size; }
-  while (got < e->size) {                  /* in pieces: sceIoPread does not promise to read it all at once */
-    uint32_t want = e->size - got;
-    if (want > (4u << 20)) want = 4u << 20;
-    int r = sceIoPread(g_pak_fd, f->buf + got, want, (SceOff)e->off + got);
-    if (r <= 0) { free(f->buf); free(f); return NULL; }
-    got += (uint32_t)r;
+  f->buf = pf_take(i);                     /* before looking for a copy: it waits for the one being made */
+  const unsigned char *kept = !f->buf && g_pak_ram ? g_pak_ram[i] : NULL;
+  if (!f->buf) {
+    f->buf = (unsigned char *)malloc(e->size ? e->size : 1);
+    if (!f->buf) { free(f); return NULL; }
+    if (kept) { __sync_synchronize(); sceClibMemcpy(f->buf, kept, e->size); }
+    else if (!pak_pread(e, f->buf)) { free(f->buf); free(f); return NULL; }
+    else pak_keep(i, f->buf);
   }
   (void)mode;
-  if (!kept) pak_keep(i, f->buf);
   FILE *fp = funopen(f, pak_read, NULL, pak_seek, pak_close);
   if (!fp) { free(f->buf); free(f); return NULL; }
   vita_pak_hits++;

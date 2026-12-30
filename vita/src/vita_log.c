@@ -59,6 +59,18 @@ void vita_load_end(const char *what, double secs) {
            (vita_prof_us[5] - g_lb_us[5]) / 1000ull, (vita_prof_us[6] - g_lb_us[6]) / 1000ull,
            (vita_prof_us[9] - g_lb_us[9]) / 1000ull);
   put(line);
+  {                                             /* the first load: the read ahead ends with it (vita_fs.c) */
+    extern volatile unsigned vita_pf_files, vita_pf_kb, vita_pf_used, vita_pf_done_ms;
+    extern void vita_prefetch_end(void);
+    static int once;
+    if (!once) {
+      once = 1;
+      snprintf(line, sizeof line, "read ahead: %u files, %u MB, done in %u ms (0 = not yet), %u handed over; first load over at %llu ms\n",
+               vita_pf_files, vita_pf_kb >> 10, vita_pf_done_ms, vita_pf_used, sceKernelGetProcessTimeWide() / 1000ull);
+      put(line);
+      vita_prefetch_end();
+    }
+  }
 }
 
 volatile int vita_gl_ready;                     /* set by vita_plat.c after vglInitExtended */

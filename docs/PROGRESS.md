@@ -4,6 +4,17 @@
 
 ---
 
+## PS Vita: the first load read ahead, during the logos (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+The first load of the menus was the slowest left: 8.7 s on the console, 5.9 of them the card, after eight seconds of logos in which it
+is idle. `vita_fs.c` notes what a start-up opens (`ux0:data/umk3/preload.lst`) and the next one reads it on another core meanwhile
+(`vita.cfg prefetch=1`, 0 = off). Textures wait in malloc memory, 32 MB at most, and the rest goes to the `pakcache_mb` copies; what
+is not asked for is freed when that load ends. The first start with this build is as slow as before: there is no list yet.
+
+- Vita3K: 569 files, 59 MB, all read before the load began. A test build compared every file handed over with the pack: 600 with
+  the logos and 800 without them and with a slowed reader (so that both want the same file), none wrong. A damaged list is made again.
+- To look at on the console: `LOAD menus` in `vita_log.txt` and the new `read ahead:` line. The gain there is not measured.
+
 ## PS Vita: 16:9 by default (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
 
 Asked by the user. The fight, pause and moves list fill the screen; the menus keep 3:2, centred, as on a computer. `aspect=` in
