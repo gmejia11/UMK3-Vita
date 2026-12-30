@@ -64,7 +64,7 @@ unsigned vita_cfg_cp, vita_cfg_lp, vita_cfg_th;
 int vita_rear_swap;             /* vita.cfg rearswap=1: if the rear pad's sides come out swapped */
 int vita_rear_on = 1;           /* vita.cfg rear=: 1 the whole top strip is the special button, 2 left corner run + right corner
                                    special (the old layout), 0 off */
-int vita_msaa;                  /* vita.cfg msaa=: 0 off, 2, 4 */
+int vita_msaa;                  /* vita.cfg msaa=: 0 off, 2, 4 (default) */
 int vita_tex16;                /* 0 = RGBA8888 (default); 1 = opaque ones to RGB565; 2 = also those with alpha to RGBA4444 */
 /* vita.cfg is read into memory ONCE: it used to be opened once per key (~20 opens on the card at start-up). */
 static char g_cfg[4096];
@@ -163,7 +163,7 @@ WEAK bool plat_open(const char *title, int width, int height) {
   { extern void vita_cores_setup(int pin); vita_cores_setup((int)cfg_mb("cores", 1)); }   /* the game's thread alone on core 0 (vita_core4.c) */
   /* msaa=2 or 4: the GPU's own antialiasing. Only here: the settings menu's ANTIALIASING wants framebuffer objects, which
    * plat_gl_proc does not give. */
-  vita_msaa = (int)cfg_mb("msaa", 0);
+  vita_msaa = (int)cfg_mb("msaa", 4);
   if (vita_msaa != 2 && vita_msaa != 4) vita_msaa = 0;
   vglInitExtended(vita_cfg_lp * 1024u * 1024u, SCR_W, SCR_H, vita_cfg_th * 1024u * 1024u,
                   vita_msaa == 4 ? SCE_GXM_MULTISAMPLE_4X : vita_msaa == 2 ? SCE_GXM_MULTISAMPLE_2X : SCE_GXM_MULTISAMPLE_NONE);
