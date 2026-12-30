@@ -9,8 +9,8 @@
 Five sessions in one `vita_log.txt`; only the last is of that build, and it is its FIRST start, so **the read ahead is still not measured**
 (`read ahead: 0 files`, no list yet; menus 9.07 s, 6.5 of them the card). Eight minutes, four fights, no crash.
 
-- Fights: 70 periods of 2 s, all at 60 fps, the game's thread 9.1 ms a frame (7.5-8.9 in the older sessions). The log does not say
-  which aspect ratio was in use.
+- Fights: 70 periods of 2 s, all at 60 fps, the game's thread 9.1 ms a frame (7.5-8.9 in the older sessions). **In 16:9**, says
+  the user, who also confirms that the on-screen controls stay hidden (`umk3.ini` is kept).
 - Loads: first fight 4.1 s (3.0 the card), later ones 1.6-2.7 s, back to the menus 1.8 s.
 - **VIDEO SETTINGS was never slow on the console**: the old build's 1650 glEnd a picture ran at 60 fps there. The 5 fps below is
   Vita3K's. What the user saw was more likely the rows that do nothing and, before `umk3.ini` was read, settings lost on closing.
