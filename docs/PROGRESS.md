@@ -4,7 +4,23 @@
 
 ---
 
-## PS Vita: the 4th CPU core with CapUnlocker (2026-12-29, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: the 2026-12-29 build on the user's Vita (log of 2026-12-30, Claude Opus 5.6)
+
+`vita_log.txt`, prof=1, CapUnlocker installed, seven minutes, four fights, no crash:
+
+- **Fights hold 60 fps**: swaps over 33 ms only as a fight ends and loads. The game's thread takes 6.5-12.7 ms a frame
+  (2 s averages; core 0 at 47-88%); glDrawElements is 1-2 ms of it. So a sceGxm renderer would gain little.
+- **Core 3 is granted** (display, log and audio), and stays around 10% busy; cores 1-2 at 1-7%.
+- Blood: at most about 250 drops a frame (2 s average), 0.3 ms for their vertices. No reason for `bloodpar=1`.
+- There is no log of the older build to compare with, so none of this is credited to a particular change.
+- **Loads are the weak point**: menus 35.0 s the first time (26.1 s in PVR decoding), then 6.2 s; first fight 15.6 s
+  (9.5 s in PVR), later ones 6.7 s. Decoding ran on core 0 alone: `par=0` is the default.
+- **Video memory runs out**: `vram_free` 85 MB -> 25 KB by the fourth fight, since the texture cache never frees.
+  New textures then go to RAM (47 MB left); it did not fail here, but a longer session was not tried.
+- To try next: `par=1`; then uploading PVRTC as it is (vitaGL.h has the formats), which would skip the decoding and
+  take far less memory. Neither has been measured.
+
+## PS Vita: the 4th CPU core with CapUnlocker (2026-12-29, Claude Opus 5.6) -- run on a Vita, see above
 
 Asked by the user, after Halo CE's Vita port (ChupathingyCE/halo-ce-vita, GPLv3: its way of
 asking was followed, its code was not copied). `vita/src/vita_core4.c`: the audio, display
