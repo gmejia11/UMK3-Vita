@@ -10,8 +10,8 @@
 Result: fights at 60 fps, core 3 granted, no crash. Slow loads (PVR decoding on one core) and
 full video memory are what is left; see docs/PROGRESS.md (top). PVRTC now goes up undecoded (`pvrtc=1`), and on the console
 it cured both (35 -> 9.4 s, 57 MB of video memory free). The user confirms it looks right;
-merged to `main`. `msaa=2|4` (branch `vita-msaa`) waits for the
-user's log and opinion from the console. Then: reading `umk3.pak` is what is left of a load.
+merged to `main`. `msaa=2` holds 60 fps on the console; a log with
+`msaa=4` and the user's opinion of the look decide the default (0 now). Then: reading `umk3.pak` is what is left of a load.
 
 `vita/src/vita_core4.c`, `vita.cfg core4=`; docs/PROGRESS.md (top) has the details and the list of
 upstream fixes still to port. Next: ask the user for `vita_log.txt` with `prof=1`, with and without

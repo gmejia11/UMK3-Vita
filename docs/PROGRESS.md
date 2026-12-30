@@ -4,10 +4,14 @@
 
 ---
 
-## PS Vita: antialiasing, `vita.cfg msaa=2|4` (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: antialiasing, `vita.cfg msaa=2|4` (2026-12-30, Claude Opus 5.6) -- `msaa=2` run on the user's Vita
+
+**On the console, `msaa=2`** (six minutes, three fights and the start of a fourth, no crash): 60 fps held; one interval of
+the fights' 104 had a frame over 33 ms (50 ms, game code), as without it. Wait in the swap 3.4 ms a frame, as before; 2.5 MB more
+video memory. `msaa=4`, and how either looks, are still to be told by the user.
 
 Off by default. Asks vitaGL for the GPU's multisampling at start-up. In Vita3K a fight runs with 0, 2 and 4, but the
-edges look the same in all three, so neither the look nor the cost is known: both need the console. The log's
+edges look the same in all three, so the look has to be judged on the console. The log's
 `textures:` line (prof=1) ends in `msaa=`.
 
 ## PS Vita: PVRTC textures to the GPU undecoded (2026-12-30, Claude Opus 5.6) -- run on the user's Vita
