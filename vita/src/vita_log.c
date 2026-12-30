@@ -36,21 +36,25 @@ void __wrap_vglSwapBuffers(unsigned char has_commondialog) {
 /* One line per load (fight, menus) in vita_log.txt: how long it took and where the time went. The prof=1 counters
  * (fopen, fread, pvr, png) only count with prof=1; the pack's always do. */
 extern volatile unsigned vita_pak_hits, vita_pak_ms;
+extern volatile unsigned vita_pak_ram_hits, vita_pak_ram_ms, vita_pak_ram_kb;
+extern unsigned vita_pak_ram_max_kb;
 extern int vita_pak_loaded(void);
-static unsigned g_lb_open, g_lb_fail, g_lb_hits, g_lb_pakms;
+static unsigned g_lb_open, g_lb_fail, g_lb_hits, g_lb_pakms, g_lb_ramhits, g_lb_ramms;
 static unsigned long long g_lb_us[10];
 void vita_load_begin(void) {
   g_lb_open = vita_open_count; g_lb_fail = vita_open_fail; g_lb_hits = vita_pak_hits; g_lb_pakms = vita_pak_ms;
+  g_lb_ramhits = vita_pak_ram_hits; g_lb_ramms = vita_pak_ram_ms;
   for (int i = 0; i < 10; i++) g_lb_us[i] = vita_prof_us[i];
 }
 static void put(const char *s);
 void vita_load_end(const char *what, double secs) {
   char line[512];
   snprintf(line, sizeof line,
-           "LOAD %s: %.2f s  opens=%u (failed %u)  from_pack=%u in %u ms  pack=%s"
+           "LOAD %s: %.2f s  opens=%u (failed %u)  from_pack=%u in %u ms (from memory %u in %u ms, %u of %u MB kept)  pack=%s"
            "  [prof=1: fopen %llu ms, fread %llu ms, pvr %llu ms, png %llu ms, tex16 %llu ms]\n",
            what, secs, vita_open_count - g_lb_open, vita_open_fail - g_lb_fail,
-           vita_pak_hits - g_lb_hits, vita_pak_ms - g_lb_pakms, vita_pak_loaded() ? "yes" : "NO",
+           vita_pak_hits - g_lb_hits, vita_pak_ms - g_lb_pakms,
+           vita_pak_ram_hits - g_lb_ramhits, vita_pak_ram_ms - g_lb_ramms, vita_pak_ram_kb >> 10, vita_pak_ram_max_kb >> 10, vita_pak_loaded() ? "yes" : "NO",
            (vita_prof_us[8] - g_lb_us[8]) / 1000ull, (vita_prof_us[7] - g_lb_us[7]) / 1000ull,
            (vita_prof_us[5] - g_lb_us[5]) / 1000ull, (vita_prof_us[6] - g_lb_us[6]) / 1000ull,
            (vita_prof_us[9] - g_lb_us[9]) / 1000ull);

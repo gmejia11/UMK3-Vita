@@ -18,7 +18,9 @@
 #include <fcntl.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <vitaGL.h>
 #include <psp2/io/dirent.h>
+#include <psp2/kernel/clib.h>
 #include <psp2/io/fcntl.h>
 #include <psp2/kernel/threadmgr.h>
 #include <psp2/kernel/processmgr.h>
@@ -144,6 +146,7 @@ static char *g_pak_names;
 static uint32_t g_pak_n;
 static unsigned char *g_pak_dead;          /* 1 = the game wrote that file loose: no longer served from the pack */
 static int g_pak_tried;
+static unsigned char **g_pak_ram;          /* each entry's copy in memory, or NULL (below) */
 volatile unsigned vita_pak_hits, vita_pak_ms;
 volatile int vita_pak_on = 1;              /* set from vita.cfg (pak=) */
 
@@ -177,6 +180,7 @@ static void pak_init(void) {               /* with g_lock held */
   pak_ent_t *e = (pak_ent_t *)malloc(eb);
   char *names = (char *)malloc(nb + 1);
   unsigned char *dead = (unsigned char *)calloc(n, 1);
+  g_pak_ram = (unsigned char **)calloc(n, sizeof *g_pak_ram);   /* without it there is just no copy */
   if (!e || !names || !dead
       || sceIoPread(fd, e, (SceSize)eb, 16) != (int)eb
       || sceIoPread(fd, names, (SceSize)nb, 16 + (SceOff)eb) != (int)nb) {
@@ -244,6 +248,53 @@ static int pak_close(void *c) {
   return 0;
 }
 
+/* 4) COPIES IN MEMORY: every return to the menus reads the same 345 files again (39 MB: every fighter's lighting, meshes and
+ *    animation; 4.5 s from the card), and every fight the same effects. vitaGL's PHYCONT and RAM pools stay empty in this game
+ *    (it draws from video memory), so what is read from the pack is kept there, first come first kept, until it is full.
+ *    Textures are left out: the game keeps them itself and does not ask twice. RAM_KEEP stays free for vitaGL, which goes to
+ *    that pool when video memory runs out. vita.cfg pakcache_mb= is the most to take; 0 = off. */
+#define RAM_KEEP (24u << 20)
+static struct { unsigned char *base; uint32_t size, used; } g_arena[2];
+volatile unsigned vita_pak_ram_hits, vita_pak_ram_ms, vita_pak_ram_kb;
+unsigned vita_pak_ram_max_kb;
+
+void vita_pak_cache_init(unsigned mb) {    /* from the game's thread, once vitaGL is up */
+  static const vglMemType pool[2] = { VGL_MEM_PHYCONT, VGL_MEM_RAM };
+  uint32_t left = (mb > 256 ? 256 : mb) << 20;
+  for (int k = 0; k < 2; k++) {
+    uint32_t avail = (uint32_t)vglMemFree(pool[k]), keep = k ? RAM_KEEP : 0;
+    uint32_t want = avail > keep ? avail - keep : 0;
+    if (want > left) want = left;
+    want &= ~0xFFFFFu;
+    unsigned char *b = NULL;
+    while (want && !(b = (unsigned char *)vglAlloc(want, pool[k]))) want -= 1u << 20;
+    if (!b) continue;
+    lock();
+    g_arena[k].base = b; g_arena[k].used = 0; g_arena[k].size = want;
+    unlock();
+    left -= want;
+    vita_pak_ram_max_kb += want >> 10;
+  }
+}
+
+static void pak_keep(int i, const unsigned char *data) {
+  const pak_ent_t *e = &g_pak_e[i];
+  const char *dot = strrchr(g_pak_names + e->name, '.');
+  uint32_t need = (e->size + 63) & ~63u;
+  unsigned char *to = NULL;
+  if (!g_pak_ram || !e->size || (dot && (!strcmp(dot, ".pvr") || !strcmp(dot, ".png")))) return;
+  lock();
+  if (!g_pak_ram[i])
+    for (int k = 0; k < 2 && !to; k++)
+      if (g_arena[k].size - g_arena[k].used >= need) { to = g_arena[k].base + g_arena[k].used; g_arena[k].used += need; }
+  unlock();
+  if (!to) return;
+  sceClibMemcpy(to, data, e->size);        /* two threads on the same file at once: each to its own place, either serves */
+  __sync_synchronize();
+  g_pak_ram[i] = to;
+  __sync_fetch_and_add(&vita_pak_ram_kb, need >> 10);
+}
+
 static FILE *pak_open(int i, const char *mode) {
   const pak_ent_t *e = &g_pak_e[i];
   unsigned long long t0 = sceKernelGetProcessTimeWide();
@@ -253,6 +304,8 @@ static FILE *pak_open(int i, const char *mode) {
   f->buf = (unsigned char *)malloc(e->size ? e->size : 1);
   if (!f->buf) { free(f); return NULL; }
   uint32_t got = 0;
+  const unsigned char *kept = g_pak_ram ? g_pak_ram[i] : NULL;
+  if (kept) { __sync_synchronize(); sceClibMemcpy(f->buf, kept, e->size); got = e->size; }
   while (got < e->size) {                  /* in pieces: sceIoPread does not promise to read it all at once */
     uint32_t want = e->size - got;
     if (want > (4u << 20)) want = 4u << 20;
@@ -261,10 +314,16 @@ static FILE *pak_open(int i, const char *mode) {
     got += (uint32_t)r;
   }
   (void)mode;
+  if (!kept) pak_keep(i, f->buf);
   FILE *fp = funopen(f, pak_read, NULL, pak_seek, pak_close);
   if (!fp) { free(f->buf); free(f); return NULL; }
   vita_pak_hits++;
-  vita_pak_ms += (unsigned)((sceKernelGetProcessTimeWide() - t0) / 1000ull);
+  {
+    static unsigned long long us, ram_us;    /* added up in us: most of these take under 1 ms */
+    unsigned long long d = sceKernelGetProcessTimeWide() - t0;
+    us += d; vita_pak_ms = (unsigned)(us / 1000ull);
+    if (kept) { ram_us += d; vita_pak_ram_ms = (unsigned)(ram_us / 1000ull); vita_pak_ram_hits++; }
+  }
   return fp;
 }
 
