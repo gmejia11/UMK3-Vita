@@ -4,7 +4,23 @@
 
 ---
 
-## PS Vita: the two fighters' files read before each fight (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: a fight stood still for 4 s; songs now play from memory (2026-12-30, Claude Opus 5.6) -- the fix NOT run on a Vita yet
+
+The user saw a pause of some 5 s in a fight. The log (t=482s): one frame of 4.12 s, `read_us=4903835`, and one single read in those
+seconds (`fr` 7073 -> 7074, 114 KB, `last=Pit.mp3`). SDL_mixer reads the song as it plays, with the audio lock held; the card took 4.9 s
+to answer and the game's thread waited for the lock. Why the card took that long is not known.
+
+- `vita_trace.c`: a song is read whole when it is loaded (the longest is 5.6 MB) and played with `Mix_LoadMUSType_RW`. `musicmem=0` = as before.
+- A first version, a stream of our own from `fopen`, left the game WITHOUT MUSIC: `SDL_RWFromFile` refuses what is not a real file.
+  "No card reads in the fight" was true and proved nothing; the sound has to be measured.
+- Vita3K: the first 768000 samples of the menu's song have the same hash from memory and from the card; songs cut to 300 KB loop; four
+  songs in a row through a lost fight; no reads during the fight; heap 37 MB of 96 at most.
+- Still read from the card inside a fight: the short songs of the finishing moves (some 50 KB), when they start.
+
+## PS Vita: the two fighters' files read before each fight (2026-12-30, Claude Opus 5.6) -- run on a Vita
+
+**On the console** (one start, seven fights, no crash): first fight 1.73 s (3.84 before); later ones 1.08-1.75 s (2.1-2.8 before), but one
+of 2.85 s with 1.8 s of card. Frame rate 60 but for the pause above.
 
 `pf_watch` (`vita_fs.c`): the player's fighter from `Character1`, the rival's from the tower or the VS screen; their files are found by
 name (`jax_decap`, `mileena_suk_jax`; about 120 of the 160 left to a fight, and some 20 that it does not want), kept in malloc memory and

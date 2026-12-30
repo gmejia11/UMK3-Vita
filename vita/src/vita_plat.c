@@ -146,6 +146,7 @@ WEAK bool plat_open(const char *title, int width, int height) {
   { extern volatile int vita_chain; vita_chain = (int)cfg_mb("chain", 0); }
   { extern volatile int vita_sndcache, vita_sndcache_mb; vita_sndcache = (int)cfg_mb("sndcache", 1); vita_sndcache_mb = (int)cfg_mb("sndcache_mb", 16); }
   { extern volatile int vita_sndfast; vita_sndfast = (int)cfg_mb("sndfast", 1); }
+  { extern volatile int vita_musicmem; vita_musicmem = (int)cfg_mb("musicmem", 1); }   /* a song read whole before it plays (vita_trace.c) */
   { extern volatile int vita_quiet; vita_quiet = (int)cfg_mb("quiet", 0); }
   { extern volatile int vita_diag; vita_diag = (int)cfg_mb("diag", 0); }
   { extern volatile int vita_sgn; vita_sgn = (int)cfg_mb("sgn", 1); }

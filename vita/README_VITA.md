@@ -59,6 +59,7 @@ One `key=value` per line; anything missing takes its default.
 | `skipdraw` | 1 | When the Vita falls behind, draw only the last of the logic ticks run in a frame. |
 | `pvrtc` | 1 | The `.pvr` textures go to the GPU as they are, not decoded: faster loads, less video memory. 0 = decode them on the CPU, as before (try it if a texture looks wrong). |
 | `prefetch` | 1 | The files the first load of the menus reads are read during the logos instead, and its PNG pictures decoded, on other cores. What every fight reads, and the files of the two fighters, are then read while in the menus. The lists (`preload.lst`, `fight.lst`) are made by the game, so it helps from the second start on. 0 = off. |
+| `musicmem` | 1 | A song is read whole into memory before it plays, so that a slow memory card cannot stop a fight. 0 = read from the card as it plays. |
 | `pakcache_mb` | 56 | The most memory to take from what vitaGL leaves unused, to keep files read from `umk3.pak` in it: going back to the menus and later fights read little from the card. 0 = off. |
 | `msaa` | 4 | Antialiasing by the GPU: 2 or 4 samples a pixel, 0 = off; smooths the edges of the fighters and stages. Read at start-up. The settings menu's ANTIALIASING does nothing on the Vita. |
 | `tex16` | 0 | For what is decoded (the PNGs, with `pvrtc=1`): 1 = opaque textures as RGB565; 2 = also those with alpha as RGBA4444 (half the memory). |
