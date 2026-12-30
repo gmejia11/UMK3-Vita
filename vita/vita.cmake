@@ -92,7 +92,7 @@ endfunction()
 function(umk3_vita_package tgt)
   vita_create_self(eboot.bin ${tgt} UNSAFE)
   vita_create_vpk(umk3.vpk ${UMK3_VITA_TITLEID} eboot.bin
-    VERSION 01.00
+    VERSION 01.10
     NAME "Ultimate Mortal Kombat 3"
     FILE ${UMK3_VITA_DIR}/sce_sys/icon0.png sce_sys/icon0.png
     FILE ${UMK3_VITA_DIR}/sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
