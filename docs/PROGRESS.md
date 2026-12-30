@@ -4,7 +4,11 @@
 
 ---
 
-## PS Vita: the start-up pictures decoded during the logos (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: the start-up pictures decoded during the logos (2026-12-30, Claude Opus 5.6) -- run on the user's Vita
+
+**On the console**, a start with the list there: `LOAD menus` 9.07 -> 2.69 s, that load over 16.3 s after the start and not 24.0; the card
+0.6 s of it, not 6.5; 519 files read in 8.2 s, 54 pictures decoded and all used. 88 periods of 2 s in fights, all at 60 fps; five minutes, no crash.
+What is left there: the first logo (1.6 s, decoded when it is wanted at once), and the first fight (4.7 s, 3.4 the card).
 
 The PNGs in `preload.lst` (54, 22 MB decoded) are now decoded on another core as well (`png_thread`, `vita_fs.c`; same `prefetch=` key).
 On the console the two logos took 1.9 s, the two font sheets 1.8 s right after the logos, and the PNGs inside `LOAD menus` 0.8 s.
