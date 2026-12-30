@@ -4,7 +4,10 @@
 
 ---
 
-## PS Vita: the endurance match's fighters read ahead too (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: the endurance match's fighters read ahead too (2026-12-30, Claude Opus 5.6) -- run on a Vita
+
+**On the console** (one start, six fights): the sixth loaded in 1.96 s (2.79 and 2.85 before), the others in 1.56-1.76; no pause in a fight,
+168 periods of 2 s, the longest frame in the middle of one 74 ms, as a finishing song starts. The log ends 2 s after the return to the menus.
 
 In two logs the sixth fight loaded slowly (2.79 and 2.85 s, some 1.5 of card) while the others took 1.0-1.75: the sixth of the first
 tower is an endurance match, whose rivals come from `EnduranceMatchTable2` (`InitEnduranceMatch`), not from `OpponentTowerList`, so the
