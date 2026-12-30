@@ -4,7 +4,13 @@
 
 ---
 
-## PS Vita: PVRTC textures to the GPU undecoded (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: PVRTC textures to the GPU undecoded (2026-12-30, Claude Opus 5.6) -- run on the user's Vita
+
+**On the console** (log of 2026-12-30, seven minutes, four fights, `tex16=2`, no crash), against the build before it:
+first menus load 35.0 -> 9.4 s (PVR 26.1 -> 1.6 s), first fight 15.6 -> 6.0 s (9.5 -> 0.6 s), later fights 4.3-6.9 s,
+back to the menus 6.1-6.3 s as before. Video memory free after four fights: 25 KB -> 57 MB. Fights hold 60 fps as before.
+What is left of a load is mostly reading `umk3.pak` (3.1-6.3 s of each). The fighters were not the same in both logs.
+**Whether the textures look right on the console is not confirmed by the user yet.**
 
 `vita.cfg pvrtc=1` (default; 0 = the old way). The Vita's GPU is a PowerVR and samples PVRTC itself, so with
 `lime_pvr_keep` set `lime_pvr_load` hands back the file's data and `tex_upload` (`draw_gl.c`) passes it to

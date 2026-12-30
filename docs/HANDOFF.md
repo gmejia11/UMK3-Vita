@@ -8,8 +8,9 @@
 ## PS Vita (2026-12-29): 4th CPU core with CapUnlocker -- run on the user's Vita 2026-12-30
 
 Result: fights at 60 fps, core 3 granted, no crash. Slow loads (PVR decoding on one core) and
-full video memory are what is left; see docs/PROGRESS.md (top). PVRTC now goes up undecoded (`pvrtc=1`, 2026-12-30), seen only in Vita3K.
-Next: ask the user for a log and whether the textures look right on the console; `pvrtc=0` to compare.
+full video memory are what is left; see docs/PROGRESS.md (top). PVRTC now goes up undecoded (`pvrtc=1`), and on the console
+it cured both (35 -> 9.4 s, 57 MB of video memory free). Next: the user's word that the textures look right there, then merge
+`capunlocker-core4` to `main`; after that, reading `umk3.pak` is what is left of a load.
 
 `vita/src/vita_core4.c`, `vita.cfg core4=`; docs/PROGRESS.md (top) has the details and the list of
 upstream fixes still to port. Next: ask the user for `vita_log.txt` with `prof=1`, with and without
