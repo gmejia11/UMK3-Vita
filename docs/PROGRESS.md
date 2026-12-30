@@ -4,7 +4,12 @@
 
 ---
 
-## PS Vita: pack files kept in memory (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+## PS Vita: pack files kept in memory (2026-12-30, Claude Opus 5.6) -- run on the user's Vita
+
+**On the console** (six minutes, four fights, `msaa=4`, no crash): back to the menus 6.2 -> 1.9-2.0 s, all 411 opens from memory in 0.39 s;
+later fights 4.3-6.9 -> 2.0-2.4 s; first fight 5.2-6.5 -> 3.9 s; first menus 8.7 s, as before. Fights hold 60 fps. 50 of 51 MB used (56 asked,
+less was free); 25 MB of RAM and 50 MB of video memory left at the end. The fighters were not the same in all the logs.
+What is left: the first load of the menus (5.9 s of card reading, 1.7 s of PVR reading and upload).
 
 On the console every return to the menus takes 6.2 s, 4.5 of them reading the same 411 opens from `umk3.pak`: 345 files, 39 MB (every
 fighter's lighting, meshes and animation). vitaGL's PHYCONT (26 MB) and RAM (51 MB) pools stay unused in all the user's logs.
@@ -13,7 +18,7 @@ fighter's lighting, meshes and animation). vitaGL's PHYCONT (26 MB) and RAM (51 
 
 - Vita3K, a match lost on purpose and back to the menus: 411 of 411 files from memory, none from the card; first fight 196 of 780;
   50 of 56 MB used. A test build compared every copy served with the file: 650, all the same.
-- Not known: how fast the CPU reads that memory on a console (it is uncached). The `LOAD` line tells: `from memory N in N ms`.
+- The CPU reads that memory at about 100 MB/s on the console (it is uncached): `from memory N in N ms` in the `LOAD` line.
 
 ## PS Vita: antialiasing, `vita.cfg msaa=2|4` (2026-12-30, Claude Opus 5.6) -- run on the user's Vita
 
