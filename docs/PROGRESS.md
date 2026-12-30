@@ -4,6 +4,11 @@
 
 ---
 
+## PS Vita: 16:9 by default (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+Asked by the user. The fight, pause and moves list fill the screen; the menus keep 3:2, centred, as on a computer. `aspect=` in
+`umk3.ini` (VIDEO SETTINGS > ASPECT RATIO) still wins, so a file saved earlier with 3:2 keeps it. Vita3K: 60 fps, nothing cut off.
+
 ## PS Vita: VIDEO SETTINGS at 5 pictures a second (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
 
 The user, on a real Vita: the on-screen controls stayed visible and VIDEO SETTINGS "does not work". In Vita3K, SETTINGS > VIDEO SETTINGS

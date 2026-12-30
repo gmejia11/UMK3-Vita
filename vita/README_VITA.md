@@ -139,6 +139,9 @@ lack the ninjas' `RPCOMBO6`–`RPCOMBO10` for him; the port borrows the four
 that exist in Reptile's (the same poses bone for bone) and holds the last pose
 for `RPCOMBO10`, which no fighter has.
 
+**Picture shape.** The fight fills the screen (16:9); the menus keep the original 3:2. SETTINGS > VIDEO SETTINGS, ASPECT RATIO: 3:2
+gives the original everywhere.
+
 **Hiding the on-screen controls.** SETTINGS > VIDEO SETTINGS, ON-SCREEN CONTROLS: HIDDEN; or `hide_controls=1` in
 `ux0:data/umk3/umk3.ini`, where that menu saves its settings. The buttons are not drawn but still answer to touch.
 

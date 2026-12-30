@@ -235,7 +235,11 @@ static int game_key(int code) { return plat_key(code); }
 static int   g_virt_w = VIRT_W, g_virt_h = VIRT_H;
 static float g_ui_k = 1.0f;
 /* aspect= (launcher): the surface's shape, w/h. 3:2 is the device's. */
+#ifdef UMK3_VITA        /* its screen's: the fight fills it */
+static float g_aspect = 16.0f / 9.0f;
+#else
 static float g_aspect = 1.5f;
+#endif
 
 /* The front end lays itself out by its width and, on a surface wider than
  * 3:2, would crop its own top and bottom (SetupFEScale's FE_YOffset goes
@@ -1016,7 +1020,11 @@ static char g_cfg_frame[1024];        /* marco=: the picture behind the bars */
 /* What the settings menu (settings_menu.c) writes back: umk3.ini's path,
  * aspect= as written, pad= and p2pad= (port). */
 static char g_ini_path[1100];
+#ifdef UMK3_VITA
+static char g_cfg_aspect[8] = "16:9";
+#else
 static char g_cfg_aspect[8] = "3:2";
+#endif
 static char g_cfg_pad[2][32] = { "auto", "auto" };
 
 /* Player two's lines, "p2" and then the name player one's would have:
