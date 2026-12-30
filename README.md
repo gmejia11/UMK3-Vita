@@ -88,6 +88,7 @@ The game has two layouts, as on iOS: **6 buttons**, like the arcade cabinet, and
 
 - **[MaryNCRT](https://github.com/MaryNCRT)** — the [clean-room decompilation of the iOS release and the PC port](https://github.com/MaryNCRT/Ultimate-Mortal-Kombat-3-iOS-Decompiled) this port is built on, including the kombo fixes backported here (KOMBO SLIDE, 0.2.0; kombos that share a start, 0.1.17).
 - **[Rinnegatamante](https://github.com/Rinnegatamante)** — [vitaGL](https://github.com/Rinnegatamante/vitaGL), the OpenGL implementation the Vita renderer runs on.
+- **[GrapheneCt](https://github.com/GrapheneCt)** — [CapUnlocker](https://github.com/GrapheneCt/CapUnlocker), the plugin that lets the port use the Vita's 4th CPU core. Thank you!
 - The **[VitaSDK](https://vitasdk.org/)** project and its packages (SDL2, SDL2_mixer and their codecs).
 - Vita port: gmejia11, with Anthropic's Claude (Claude Code).
 - From the original project, kept here: code from [Blender](https://www.blender.org) (`src/thirdparty/blender`, GPL); banner renders by [ermaccer](https://github.com/ermaccer) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), `docs/img/banner.jpg`); UHD logo by [u/JuananoLaGarza](https://www.reddit.com/r/MortalKombat/comments/mvm4uo/ultimate_mortal_kombat_3_logo_redone_in_uhd/); key and button pictures from Julio Cacko's [Free Input Prompts](https://juliocacko.itch.io/free-input-prompts) (CC0).
