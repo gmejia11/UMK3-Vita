@@ -4,7 +4,18 @@
 
 ---
 
-## PS Vita: a fight stood still for 4 s; songs now play from memory (2026-12-30, Claude Opus 5.6) -- the fix NOT run on a Vita yet
+## PS Vita: the endurance match's fighters read ahead too (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+In two logs the sixth fight loaded slowly (2.79 and 2.85 s, some 1.5 of card) while the others took 1.0-1.75: the sixth of the first
+tower is an endurance match, whose rivals come from `EnduranceMatchTable2` (`InitEnduranceMatch`), not from `OpponentTowerList`, so the
+wrong fighter was read. `pf_watch` now follows that rule and reads the one who comes second as well. Vita3K, with that fight set by
+hand: the rival foreseen is the one who fights, 1400 files compared, none different; an ordinary fight reads as before.
+
+## PS Vita: a fight stood still for 4 s; songs now play from memory (2026-12-30, Claude Opus 5.6) -- run on a Vita
+
+**On the console, with the fix** (one start, nine fights, 12 minutes): no pause in any fight; the song is not read during one. The longest
+frame in the middle of a fight was 54 ms, as a finishing song starts, and one of 115 ms as a fight ended. Menus 1.8 -> 1.5 s on return.
+Highest heap 51 MB of 96. The card did not stall in this run as far as the log shows, so the fix was not put to that test.
 
 The user saw a pause of some 5 s in a fight. The log (t=482s): one frame of 4.12 s, `read_us=4903835`, and one single read in those
 seconds (`fr` 7073 -> 7074, 114 KB, `last=Pit.mp3`). SDL_mixer reads the song as it plays, with the audio lock held; the card took 4.9 s

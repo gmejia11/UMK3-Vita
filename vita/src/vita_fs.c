@@ -569,34 +569,48 @@ static int pf_his(int i, const char *who) {
   return 1;
 }
 
-/* Until the next fight is loaded: keeps the files of the fighters it will have at hand. */
+/* Until the next fight is loaded: keeps the files of the fighters it will have at hand. want[0] is the player, want[1] the
+ * rival, the others the ones who come after him in an endurance match. */
+#define PF_WHO 4
 static void pf_watch(void) {
   extern int CurrentTask, FE_CurrentTask, Stage;
-  extern long Character1, Character2, GameMode, Destiny, OpponentTowerList[];
-  int have[2] = { -1, -1 };
+  extern long Character1, Character2, GameMode, Destiny, OpponentTowerList[], EnduranceTowerList[], EnduranceMatchTable2[];
+  int have[PF_WHO] = { -1, -1, -1, -1 };
   while (!g_pf_over) {
-    int want[2] = { have[0], have[1] }, fe = FE_CurrentTask;
+    int want[PF_WHO], fe = FE_CurrentTask, p, k;
+    memcpy(want, have, sizeof want);
     if (CurrentTask == 3) {                /* the front end */
       want[0] = (int)Character1;
-      if (fe == 34) want[1] = (int)Character2;                       /* FE_Task_VS_Screen */
-      else if (fe == 28 && GameMode == 0) {                          /* FE_Task_Tower: FE_Task_VS_Screen_Init's rule */
-        long at = (Destiny < 0 ? 0 : Destiny) * 11 + Stage;
-        if (at >= 0 && at < 104) want[1] = (int)OpponentTowerList[at];
+      if (fe == 34) { want[1] = (int)Character2; want[2] = want[3] = -1; }       /* FE_Task_VS_Screen */
+      if (GameMode == 0 && (fe == 28 || fe == 34)) {                             /* FE_Task_Tower */
+        long d = Destiny < 0 ? 0 : Destiny, at = d * 11 + Stage;
+        if (d < 4 && at >= 0 && at < 44) {
+          long e = EnduranceTowerList[at];
+          if (fe == 28) want[1] = (int)OpponentTowerList[at];                    /* FE_Task_VS_Screen_Init's rule */
+          want[2] = want[3] = -1;
+          if (e == 2) { want[1] = 18; want[2] = 5; want[3] = 15; }               /* InitEnduranceMatch's */
+          else if (e) { want[1] = (int)EnduranceMatchTable2[d * 2]; want[2] = (int)EnduranceMatchTable2[d * 2 + 1]; }
+        }
       }
     }
     sceKernelDelayThread(50000);
-    for (int p = 0; p < 2 && !g_pf_over; p++) {
-      if (want[p] == have[p] || want[p] < 0 || want[p] >= 26) continue;
-      int old = have[p];
-      have[p] = want[p];
-      if (have[0] == have[1]) continue;    /* read already */
-      for (uint32_t i = 0; i < g_pak_n && !g_pf_over; i++) {
-        if (old >= 0 && old != have[1 - p] && g_pf[i] == PF_READY && pf_his((int)i, g_who[old]) && !g_pf_listed[i]) {
+    for (p = 0; p < PF_WHO && !g_pf_over; p++) {
+      int old = have[p], now = want[p], drop, add;
+      if (now >= 26) now = -1;
+      if (now == old || (now < 0 && p < 2)) continue;
+      have[p] = now;
+      drop = old >= 0; add = now >= 0;
+      for (k = 0; k < PF_WHO; k++) {
+        if (have[k] == old || want[k] == old) drop = 0;      /* he is still wanted in another place */
+        if (k != p && have[k] == now) add = 0;               /* read already */
+      }
+      for (uint32_t i = 0; (drop || add) && i < g_pak_n && !g_pf_over; i++) {
+        if (drop && g_pf[i] == PF_READY && pf_his((int)i, g_who[old]) && !g_pf_listed[i]) {
           lock();                          /* another was chosen in his place */
           if (g_pf[i] == PF_READY) { free(g_pf_buf[i]); g_pf_buf[i] = NULL; g_pf_held -= g_pak_e[i].size; g_pf[i] = PF_NONE; }
           unlock();
         }
-        if (pf_his((int)i, g_who[have[p]])) pf_read_one((int)i, 0);
+        if (add && pf_his((int)i, g_who[now])) pf_read_one((int)i, 0);
       }
     }
   }
