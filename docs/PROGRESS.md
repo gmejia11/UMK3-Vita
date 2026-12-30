@@ -12,7 +12,10 @@
   (2 s averages; core 0 at 47-88%); glDrawElements is 1-2 ms of it. So a sceGxm renderer would gain little.
 - **Core 3 is granted** (display, log and audio), and stays around 10% busy; cores 1-2 at 1-7%.
 - Blood: at most about 250 drops a frame (2 s average), 0.3 ms for their vertices. No reason for `bloodpar=1`.
-- There is no log of the older build to compare with, so none of this is credited to a particular change.
+- **`legacy_pool_mb=1` against `4`** (a second log, same build, two fights): time in glDrawElements a frame, for a like
+  number of calls: 1.0 against 1.6 ms (20-24 calls), 1.7 against 2.6 (40-60), about 1.0 against 2.2 in a menu (83-89).
+  Both hold 60 fps in fights, so it is spare time, not frames. The fighters were not the same in both logs. Keep 1.
+- There is no log of the older build, so nothing else here is credited to a particular change.
 - **Loads are the weak point**: menus 35.0 s the first time (26.1 s in PVR decoding), then 6.2 s; first fight 15.6 s
   (9.5 s in PVR), later ones 6.7 s. Decoding ran on core 0 alone: `par=0` is the default.
 - **Video memory runs out**: `vram_free` 85 MB -> 25 KB by the fourth fight, since the texture cache never frees.
