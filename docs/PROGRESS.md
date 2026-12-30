@@ -16,6 +16,16 @@ prof=1 the log has a `cores:` line (each core's and each thread's load).
   plugin's core, nor the refusal without it, nor any gain. The game's thread does not move, so
   little is expected in frame rate; the `cores:` line in a bloody fight should say whether
   issue #1's slowdown is the game thread's CPU time (near 100%) or a wait (well under it).
+- **Blood vertices on cores 0-2** (`vita.cfg bloodpar=1`, default; no plugin needed). The batch in
+  `draw_gl.c` now keeps each drop's arguments and works all the vertices out at the flush, shared by
+  `vita_par_frame` (`vita_par.c`) from 256 drops up; GL calls stay on the game's thread. The pool's
+  core 3 worker is left out of it, since a frame would wait for it. Checked on the PC, old code against
+  new, 3,000 random frames (11 M vertices): the same draws bit for bit; clean under the thread, address
+  and undefined-behaviour sanitizers. **Not run on a Vita, gain not measured**: `build_us` in the
+  `drops:` line, with `bloodpar=1` and `0`. It does nothing for the GPU's share (overdraw).
+- Other ports read for how they place threads: NDRWhun/UG1VITA (probes core 3 with a thread at start),
+  CBOC-Vita-Lab/galaxy-vita, gm666q/lswtcs-vita (pad polling there), TheOfficialFloW/gtasa_vita (cores 0-2
+  only). No public BioShock port found. Nothing copied.
 - Upstream compared the same day (0.1.11 -> 0.8.6), nothing ported yet. Faults this tree still
   has: a round player one loses on time, or an exact tie on time, never ends (GameCode.c DrawHUD);
   the special button's press lost on frames with no engine step (689aecd); the Lost Treasures'

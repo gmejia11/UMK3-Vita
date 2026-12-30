@@ -1250,14 +1250,29 @@ static int vita_face_keep(void)
  * Groups are drawn in the order their first drop appeared and, within each group, in the game's order. The only thing that
  * changes is the order BETWEEN different textures where two drops overlap (depth test off, alpha blending): it does not show
  * in blood. facebatch=0 goes back to one call per drop. The groups are flushed (vita_face_flush) before the game changes state
- * again: in limeEnableDepthWrites, the first call after the particle loop, and when MaintainParticles returns. */
+ * again: in limeEnableDepthWrites, the first call after the particle loop, and when MaintainParticles returns.
+ *
+ * A group keeps each drop's arguments, not its vertices: the vertices (a rotation per corner) depend on nothing but the drop,
+ * so the flush works them out for all the groups at once, shared among cores 0-2 when there are FACE_PAR_MIN drops or more
+ * (vita_par.c; vita.cfg bloodpar=0 leaves them all to the game's thread). The draw calls stay on the game's thread. */
 volatile int vita_face_batch = 1;
 volatile unsigned vita_face_calls;                  /* draw calls for drops (in vita_log.txt with prof=1) */
 typedef struct { float x, y, z, u, v; unsigned char c[4]; } face_vtx;
-typedef struct { GLuint tex; int clamp; unsigned n, cap; face_vtx *v; } face_group;
+typedef struct { float x, y, z, u0, v0, du, dv, size, r, g, b, a; int up; } face_rec;
+typedef struct { GLuint tex; int clamp; unsigned n, cap, first; face_rec *d; } face_group;   /* n, cap, first: in drops */
 #define FACE_GROUPS 32
+#define FACE_PAR_MIN 256
 static face_group g_fg[FACE_GROUPS];
 static int g_nfg, g_fb_active, g_fb_flushing;
+static face_vtx *g_fv;                              /* every group's vertices, 6 a drop */
+static unsigned g_fv_cap, g_fb_total;               /* in drops */
+static const float *g_fb_m;                         /* the matrix all the kept drops share */
+volatile int vita_blood_par = 1;
+volatile unsigned vita_face_build_n, vita_face_build_us;   /* drops built and the time it took (vita_log.txt, prof=1) */
+void vita_par_frame(int n, void (*fn)(void *ctx, int lo, int hi), void *ctx);
+unsigned vita_us(void);
+static void face_corners(int up, const float *m, float x, float y, float z, float size, float *xyz);
+static void face_rgba(float r, float g, float b, float a, unsigned char *c);
 
 static int face_uv_inside(const float *uv)
 {
@@ -1269,43 +1284,85 @@ static int face_uv_inside(const float *uv)
     return 1;
 }
 
+/* Drops [lo, hi) of all the groups in a row -> their vertices. Runs on several threads at once: it only reads the groups. */
+static void face_build(void *ctx, int lo, int hi)
+{
+    static const int order[6] = { 0, 1, 2, 2, 1, 3 };   /* the 4-vertex strip as two triangles, with the same winding */
+    int k = 0, i, j;
+    (void)ctx;
+    for (i = lo; i < hi; i++) {
+        const face_rec *d;
+        face_vtx *o = g_fv + (size_t)i * 6;
+        float xyz[12], uv[8];
+        unsigned char c[4];
+        while ((unsigned)i >= g_fg[k].first + g_fg[k].n) k++;
+        d = &g_fg[k].d[(unsigned)i - g_fg[k].first];
+        face_corners(d->up, g_fb_m, d->x, d->y, d->z, d->size, xyz);
+        face_uv(uv, d->u0, d->v0, d->du, d->dv);
+        face_rgba(d->r, d->g, d->b, d->a, c);
+        for (j = 0; j < 6; j++, o++) {
+            const int q = order[j];
+            o->x = xyz[q * 3]; o->y = xyz[q * 3 + 1]; o->z = xyz[q * 3 + 2];
+            o->u = uv[q * 2];  o->v = uv[q * 2 + 1];
+            memcpy(o->c, c, 4);
+        }
+    }
+}
+
 void vita_face_flush(void)
 {
     int k;
+    unsigned total = 0, t0;
     if (g_nfg == 0 || g_fb_flushing) return;
     g_fb_flushing = 1;
+    for (k = 0; k < g_nfg; k++) { g_fg[k].first = total; total += g_fg[k].n; }
+    t0 = vita_us();
+    if (vita_blood_par && total >= FACE_PAR_MIN) vita_par_frame((int)total, face_build, NULL);
+    else face_build(NULL, 0, (int)total);
+    vita_face_build_us += vita_us() - t0;
+    vita_face_build_n += total;
     for (k = 0; k < g_nfg; k++) {
         face_group *g = &g_fg[k];
+        const face_vtx *v = g_fv + (size_t)g->first * 6;
         if (g->n == 0) continue;
         glBindTexture(GL_TEXTURE_2D, g->tex);
         glEnable(GL_TEXTURE_2D);
-        glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(face_vtx), g->v[0].c);
+        glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(face_vtx), v->c);
         glEnableClientState(GL_COLOR_ARRAY);
-        glVertexPointer(3, GL_FLOAT, sizeof(face_vtx), &g->v[0].x);
+        glVertexPointer(3, GL_FLOAT, sizeof(face_vtx), &v->x);
         glEnableClientState(GL_VERTEX_ARRAY);
-        glTexCoordPointer(2, GL_FLOAT, sizeof(face_vtx), &g->v[0].u);
+        glTexCoordPointer(2, GL_FLOAT, sizeof(face_vtx), &v->u);
         glEnableClientState(GL_TEXTURE_COORD_ARRAY);
         if (g->clamp) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, 0x812F);  /* CLAMP_TO_EDGE */
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, 0x812F);
         }
-        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)g->n);     /* vitaGL copies the vertices here: the buffer can be reused */
+        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(g->n * 6));     /* vitaGL copies the vertices here: the buffer can be reused */
         vita_face_calls++;
         lime_port_edge_restore(g->clamp);
         glDisable(GL_TEXTURE_2D);
         g->n = 0;
     }
     g_nfg = 0;
+    g_fb_total = 0;
     g_fb_flushing = 0;
 }
 
 /* 1 = the drop went into a group; 0 = draw it as always (no memory, too many textures, or outside MaintainParticles) */
-static int face_batch_add(TEXTURE *tex, const float *xyz, const float *uv, const unsigned char *rgba)
+static int face_batch_add(TEXTURE *tex, const float *m, const face_rec *d)
 {
-    static const int order[6] = { 0, 1, 2, 2, 1, 3 };   /* the 4-vertex strip as two triangles, with the same winding */
     face_group *g = NULL;
+    float uv[8];
     int clamp, k;
     if (!g_fb_active || !vita_face_batch) return 0;
+    if (g_nfg && m != g_fb_m) vita_face_flush();
+    if (g_fb_total == g_fv_cap) {                   /* nothing in it yet: the flush fills it */
+        unsigned cap = g_fv_cap ? g_fv_cap * 2 : 1024;
+        face_vtx *nv = (face_vtx *)realloc(g_fv, (size_t)cap * 6 * sizeof *nv);
+        if (!nv) return 0;
+        g_fv = nv; g_fv_cap = cap;
+    }
+    face_uv(uv, d->u0, d->v0, d->du, d->dv);
     clamp = face_uv_inside(uv);
     for (k = 0; k < g_nfg; k++)
         if (g_fg[k].tex == (GLuint)tex->name && g_fg[k].clamp == clamp) { g = &g_fg[k]; break; }
@@ -1314,19 +1371,15 @@ static int face_batch_add(TEXTURE *tex, const float *xyz, const float *uv, const
         g = &g_fg[g_nfg++];
         g->tex = (GLuint)tex->name; g->clamp = clamp; g->n = 0;
     }
-    if (g->n + 6 > g->cap) {
-        unsigned cap = g->cap ? g->cap * 2 : 6 * 256;
-        face_vtx *nv = (face_vtx *)realloc(g->v, cap * sizeof *nv);
-        if (!nv) { if (g->n == 0) g_nfg--; return 0; }
-        g->v = nv; g->cap = cap;
+    if (g->n == g->cap) {
+        unsigned cap = g->cap ? g->cap * 2 : 256;
+        face_rec *nd = (face_rec *)realloc(g->d, cap * sizeof *nd);
+        if (!nd) { if (g->n == 0) g_nfg--; return 0; }
+        g->d = nd; g->cap = cap;
     }
-    for (k = 0; k < 6; k++) {
-        face_vtx *o = &g->v[g->n++];
-        const int i = order[k];
-        o->x = xyz[i * 3]; o->y = xyz[i * 3 + 1]; o->z = xyz[i * 3 + 2];
-        o->u = uv[i * 2];  o->v = uv[i * 2 + 1];
-        memcpy(o->c, rgba + i * 4, 4);
-    }
+    g->d[g->n++] = *d;
+    g_fb_m = m;
+    g_fb_total++;
     return 1;
 }
 
@@ -1347,10 +1400,7 @@ static void face_draw(TEXTURE *tex, const float *xyz, const float *uv,
     /* A drop that will not be drawn does not need its 9 OpenGL state calls either (texture, arrays, enable/disable):
      * in a combo there are thousands and they cost ~30 ms per frame. The first drop of each frame is always drawn whole, so the
      * final state is the same the game left (every drop leaves the same state). */
-    if (!vita_face_keep()) return;
-    if (colour_type == GL_UNSIGNED_BYTE && !rb_nodraw()
-        && face_batch_add(tex, xyz, uv, (const unsigned char *)colour))
-        return;
+    if (colour_type != GL_UNSIGNED_BYTE && !vita_face_keep()) return;   /* face_sprite has already asked for its own */
     vita_face_flush();                  /* whatever was batched goes first, in its order */
     vita_face_calls++;
 #endif
@@ -1371,14 +1421,9 @@ static void face_draw(TEXTURE *tex, const float *xyz, const float *uv,
     glDisable(GL_TEXTURE_2D);
 }
 
-static void face_sprite(int up, TEXTURE *tex, const float *m,
-                        float x, float y, float z,
-                        float u0, float v0, float du, float dv, float size,
-                        float r, float g, float b, float a)
+static void face_corners(int up, const float *m, float x, float y, float z, float size, float *xyz)
 {
-    float h = size * 0.5f, base[3], xyz[12], uv[8];
-    unsigned char rgba[16];
-    int i;
+    float h = size * 0.5f, base[3];
 
     base[0] = x; base[1] = y + h; base[2] = z;
     face_corner(m, base, -h, -h, 0.0f, xyz + 0);
@@ -1391,16 +1436,39 @@ static void face_sprite(int up, TEXTURE *tex, const float *m,
         face_corner(m, base, -h,  h, 0.0f, xyz + 6);
         face_corner(m, base,  h,  h, 0.0f, xyz + 9);
     }
-    face_uv(uv, u0, v0, du, dv);
+}
 
-    /* vcvt.u32.f32: truncation toward zero, saturating at 0 */
-    for (i = 0; i < 4; i++) {
-        float c[4];
-        int k;
-        c[0] = r * 255.0f; c[1] = g * 255.0f; c[2] = b * 255.0f; c[3] = a * 255.0f;
-        for (k = 0; k < 4; k++)
-            rgba[i * 4 + k] = (unsigned char)(c[k] > 0.0f ? (unsigned)c[k] : 0u);
+/* vcvt.u32.f32: truncation toward zero, saturating at 0 */
+static void face_rgba(float r, float g, float b, float a, unsigned char *out)
+{
+    float c[4];
+    int k;
+
+    c[0] = r * 255.0f; c[1] = g * 255.0f; c[2] = b * 255.0f; c[3] = a * 255.0f;
+    for (k = 0; k < 4; k++)
+        out[k] = (unsigned char)(c[k] > 0.0f ? (unsigned)c[k] : 0u);
+}
+
+static void face_sprite(int up, TEXTURE *tex, const float *m,
+                        float x, float y, float z,
+                        float u0, float v0, float du, float dv, float size,
+                        float r, float g, float b, float a)
+{
+    float xyz[12], uv[8];
+    unsigned char rgba[16];
+    int i;
+
+#ifdef UMK3_VITA
+    if (!vita_face_keep()) return;
+    if (!rb_nodraw()) {
+        const face_rec d = { x, y, z, u0, v0, du, dv, size, r, g, b, a, up };
+        if (face_batch_add(tex, m, &d)) return;
     }
+#endif
+    face_corners(up, m, x, y, z, size, xyz);
+    face_uv(uv, u0, v0, du, dv);
+    for (i = 0; i < 4; i++)
+        face_rgba(r, g, b, a, rgba + i * 4);
     face_draw(tex, xyz, uv, rgba, GL_UNSIGNED_BYTE);
 }
 

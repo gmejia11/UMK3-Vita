@@ -106,8 +106,9 @@ static int log_thread(SceSize args, void *argp) {
              vita_prof_n[8], vita_prof_us[8], vita_prof_n[9], vita_prof_us[9]);
     put(line);
     if (vita_prof) {
-      extern volatile unsigned vita_face_calls, vita_face_total, vita_face_drawn;
-      snprintf(line, sizeof line, "  drops: draw_calls=%u seen=%u drawn=%u\n", vita_face_calls, vita_face_total, vita_face_drawn);
+      extern volatile unsigned vita_face_calls, vita_face_total, vita_face_drawn, vita_face_build_n, vita_face_build_us;
+      snprintf(line, sizeof line, "  drops: draw_calls=%u seen=%u drawn=%u built=%u build_us=%u\n", vita_face_calls, vita_face_total, vita_face_drawn,
+               vita_face_build_n, vita_face_build_us);
       put(line);
       { extern void vita_core4_report(char *out, int size); vita_core4_report(line, sizeof line); if (line[0]) put(line); }
     }

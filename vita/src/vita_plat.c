@@ -152,6 +152,7 @@ WEAK bool plat_open(const char *title, int width, int height) {
   { extern void port_buttons_set(int n); unsigned b = cfg_mb("buttons", 0); if (b == 5u || b == 6u) port_buttons_set((int)b); }
   { extern volatile int vita_prof; vita_prof = (int)cfg_mb("prof", 0); }
   { extern volatile int vita_par; vita_par = (int)cfg_mb("par", 0); }
+  { extern volatile int vita_blood_par; vita_blood_par = (int)cfg_mb("bloodpar", 1); }   /* blood vertices on cores 0-2 (draw_gl.c) */
   { extern int vita_ani_keep; vita_ani_keep = (int)cfg_mb("anikeep", 0); }
   { extern volatile int vita_zmalloc; vita_zmalloc = (int)cfg_mb("zmalloc", 0); }
   if (vita_cfg_cp) vglSetCircularPoolSize(vita_cfg_cp * 1024u * 1024u);   /* before vglInit */

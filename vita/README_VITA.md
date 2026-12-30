@@ -66,6 +66,7 @@ One `key=value` per line; anything missing takes its default.
 | `rear` | 1 | Rear touch pad, top half only. 1 = anywhere there is the special button (S). 2 = top-left corner Run, top-right Special. 0 = off. |
 | `rearswap` | 0 | With `rear=2`, swaps the two corners. |
 | `par` | 0 | 1 = decode textures on 3 cores (`vita_par.c`). |
+| `bloodpar` | 1 | With 256 blood drops or more in a frame, work out their vertices on cores 0-2 (no plugin needed). 0 = on the game's thread only. |
 | `core4` | 2 | Only with the CapUnlocker plugin (below): what runs on the 4th CPU core. 1 = the sound mixer. 2 = also the display queue, the log and, with `par=1`, one more texture decoding thread. 0 = off. |
 | `circular_pool_mb`, `legacy_pool_mb`, `ram_threshold_mb` | 12, 4, 8 | vitaGL memory pools. |
 | `log` | 1 | Periodic line in `vita_log.txt` every 2 s. The `LOAD` lines are always written. |
@@ -82,7 +83,8 @@ The Vita gives a game three CPU cores and keeps the fourth for the system. With
 the port moves background threads there (`core4`, above; `src/vita_core4.c`).
 The game's own thread, where most of the work is, does not move, so do not
 expect a large change in frame rate. Without the plugin everything stays on
-cores 0-2, as before. **Not run on a Vita yet.**
+cores 0-2, as before. Blood (`bloodpar`) uses cores 0-2 only: a frame waits for
+it, and the system can hold a thread up on the 4th. **Not run on a Vita yet.**
 
 To install: copy `CapUnlocker.skprx` from its releases to `ur0:tai/`, add
 `ur0:tai/CapUnlocker.skprx` under `*KERNEL` in `ur0:tai/config.txt` (keep a copy
@@ -105,7 +107,8 @@ Opened once and kept open; past 2 MB at start-up it is renamed to
 - With `prof=1`, `cores:` — how busy each of the four cores was over the last
   two seconds, and the game's, audio, display and log threads' share of a core.
 - With `prof=1`: `ticks:`, `times:`, `hitch:`, `slow:`, `who:`, `audio:`,
-  `drops: draw_calls=… seen=… drawn=…`.
+  `drops: draw_calls=… seen=… drawn=… built=… build_us=…` (`build_us`: time
+  spent on the drops' vertices; compare `bloodpar=1` and `0`).
 
 ## History
 
