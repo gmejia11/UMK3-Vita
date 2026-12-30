@@ -577,6 +577,8 @@ static void build(void)
         static const char *tq_en[3] = { "IPHONE", "IPAD", "NO LIMIT" };
 
         head("VIDEO");
+#ifndef UMK3_VITA       /* one screen, one renderer: these do nothing there
+                         * (its antialiasing is msaa= in vita.cfg) */
         add(R_DISPLAY, 0, tx("PANTALLA", "DISPLAY"), "< %s >",
             tx(mode_es[g_gfx.mode], mode_en[g_gfx.mode]));
         if (g_gfx.monitor) {
@@ -605,6 +607,7 @@ static void build(void)
         add(R_REND, 0, tx("RENDERIZADOR", "RENDERER"), "< %s >%s",
             rend_name(port_renderer()),
             port_renderer() != rgl_renderer ? tx("  AL REINICIAR", "  AFTER A RESTART") : "");
+#endif
         add(R_SMOOTH, 0, tx("ANIMACIONES SUAVES", "SMOOTH ANIMATIONS"), "< %s >",
             port_smooth_anims ? tx("ACTIVADAS", "ON") : tx("DESACTIVADAS", "OFF"));
         if (port_smooth_models)

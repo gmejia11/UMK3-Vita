@@ -610,6 +610,10 @@ float limeGetStringWidth(const FONT *font, const char *text)
  * across four float registers with several early exits. The body below is the
  * per-glyph draw, which is the part the evidence covers.
  */
+#ifdef UMK3_VITA
+void vita_text_begin(void);
+void vita_text_end(void);
+#endif
 void limeDrawFONT(FONT *font, const char *text, float x, float y,
                   long alignment, float scale, const float *colour)
 {
@@ -660,6 +664,9 @@ void limeDrawFONT(FONT *font, const char *text, float x, float y,
         step = 2;
     }
 
+#ifdef UMK3_VITA
+    vita_text_begin();                  /* the string in one draw call (draw_gl.c) */
+#endif
     for (at = 0; at < end; at += step) {
         int8_t lo = (int8_t)t[at];
         uint8_t hi = unicode ? t[at + 1] : 0;
@@ -726,6 +733,9 @@ void limeDrawFONT(FONT *font, const char *text, float x, float y,
             }
         }
     }
+#ifdef UMK3_VITA
+    vita_text_end();
+#endif
 }
 
 

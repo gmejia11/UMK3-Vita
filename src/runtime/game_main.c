@@ -3247,10 +3247,19 @@ int main(int argc, char **argv)
                 was_esc = esc;
             }
             if (set_menu_is_open()) {
-                clear_frame(ww, wh, vx, vy, vw, vh);
+#ifdef UMK3_VITA
+                /* only the tick that will be seen draws: drawing the menu on
+                 * every tick owed kept it behind for good (5 pictures a
+                 * second, and most presses lost) */
+                int seen = !port_vita_nodraw;
+#else
+                const int seen = 1;
+#endif
+                if (seen)
+                    clear_frame(ww, wh, vx, vy, vw, vh);
                 set_menu_pads(&g_pad, &g_pad2);
                 set_menu_tick();
-                if (set_menu_is_open()) {
+                if (seen && set_menu_is_open()) {
                     /* a change of aspect or display moves the view */
                     use_surface(CurrentTask == 6);
                     set_menu_draw();

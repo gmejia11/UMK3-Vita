@@ -139,7 +139,7 @@ lack the ninjas' `RPCOMBO6`–`RPCOMBO10` for him; the port borrows the four
 that exist in Reptile's (the same poses bone for bone) and holds the last pose
 for `RPCOMBO10`, which no fighter has.
 
-**Hiding the on-screen controls.** Settings menu, INTERFACE, ON-SCREEN CONTROLS: HIDDEN; or `hide_controls=1` in
+**Hiding the on-screen controls.** SETTINGS > VIDEO SETTINGS, ON-SCREEN CONTROLS: HIDDEN; or `hide_controls=1` in
 `ux0:data/umk3/umk3.ini`, where that menu saves its settings. The buttons are not drawn but still answer to touch.
 
 If something looks wrong or runs worse, try `facebatch=0` and open an issue

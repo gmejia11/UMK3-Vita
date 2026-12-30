@@ -1101,6 +1101,55 @@ void lime_port_edge_restore(int clamped)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 }
 
+#ifdef UMK3_VITA
+/* One string, one draw call. limeDrawFONT draws letter by letter, a call
+ * each; the settings menu writes every text five times (nav_text's shadow),
+ * over a thousand calls a picture. Between vita_text_begin and vita_text_end
+ * nothing but limeDrawFONT's own sprites is drawn, all of one colour, so
+ * they go into one glBegin, in the same order; another page (the font's
+ * second sheet) or another wrap starts a new one. */
+static int      g_tb_on, g_tb_open, g_tb_clamp;
+static TEXTURE *g_tb_page;
+
+static void text_flush(void)
+{
+    if (!g_tb_open)
+        return;
+    glEnd();
+    lime_port_edge_restore(g_tb_clamp);
+    glDepthMask(GL_TRUE);
+    g_tb_open = 0;
+}
+
+void vita_text_begin(void) { g_tb_on = 1; }
+void vita_text_end(void)   { text_flush(); g_tb_on = 0; }
+
+static void text_quad(TEXTURE *page, float x, float y, float w, float h,
+                      float u, float v, float du, float dv, const float *c)
+{
+    int in = !(u < -EDGE_EPS || u + du > 1.0f + EDGE_EPS
+               || v < -EDGE_EPS || v + dv > 1.0f + EDGE_EPS);
+
+    if (g_tb_open && (page != g_tb_page || in != g_tb_clamp))
+        text_flush();
+    if (!g_tb_open) {
+        glDepthMask(GL_FALSE);
+        glEnable(GL_TEXTURE_2D);
+        glColor4f(c[0], c[1], c[2], c[3]);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)page->name);
+        g_tb_clamp = edge_clamp_if_inside(u, u + du, v, v + dv);
+        g_tb_page = page;
+        g_tb_open = 1;
+        glBegin(GL_QUADS);
+    }
+    glTexCoord2f(u,      v);       glVertex2f(x,     y);
+    glTexCoord2f(u + du, v);       glVertex2f(x + w, y);
+    glTexCoord2f(u + du, v + dv);  glVertex2f(x + w, y + h);
+    glTexCoord2f(u,      v + dv);  glVertex2f(x,     y + h);
+    g_sprites++;
+}
+#endif
+
 static void quad(TEXTURE *page, float x, float y, float w, float h,
                  float u, float v, float du, float dv,
                  const float *colour, float angle)
@@ -1114,6 +1163,11 @@ static void quad(TEXTURE *page, float x, float y, float w, float h,
         return;
 #ifdef UMK3_VITA
     if (rb_nodraw()) { g_sprites++; return; }   /* a tick whose picture is not seen: no glBegin, no state */
+    if (g_tb_on && colour && angle == 0.0f && du >= 0.0f && dv >= 0.0f) {
+        text_quad(page, x, y, w, h, u, v, du, dv, colour);
+        return;
+    }
+    text_flush();
 #endif
 
     /* armv7 0x00065e7c: depth writes off for the quad and back on after,

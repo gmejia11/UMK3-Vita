@@ -4,6 +4,18 @@
 
 ---
 
+## PS Vita: VIDEO SETTINGS at 5 pictures a second (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
+
+The user, on a real Vita: the on-screen controls stayed visible and VIDEO SETTINGS "does not work". In Vita3K, SETTINGS > VIDEO SETTINGS
+ran at 5 fps and lost most presses. (The settings menu opened over a fight is drawn another way and was fine, so the earlier test missed it.)
+
+- Every tick owed drew the whole menu; now only the tick that is seen does (`game_main.c`). That alone gave 7-8 fps.
+- `limeDrawFONT` made a draw call per letter, and `nav_text` writes each text five times: about 1040 calls a picture. On the Vita a string
+  is now one call (`vita_text_begin`/`vita_text_end`, `draw_gl.c`), all the game's text included. 60 fps, the menu's picture identical.
+- Rows that do nothing on a Vita are gone from the page: display, monitor, resolution, apply, 3D resolution, antialiasing (`msaa=` in
+  `vita.cfg`), renderer. The footer names CROSS and CIRCLE.
+- Vita3K: controls hidden from that page by pad, saved, still hidden after a restart; fight, pause and moves list at 60 fps.
+
 ## PS Vita: the settings menu is saved, `umk3.ini` (2026-12-30, Claude Opus 5.6) -- NOT run on a Vita yet
 
 `game_main.c` left `read_config` out on the Vita, so `umk3.ini` was never read and the settings menu had no path to save to: whatever

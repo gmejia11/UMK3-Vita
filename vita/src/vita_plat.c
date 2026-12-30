@@ -295,6 +295,7 @@ WEAK void plat_key_label(int code, char *out, int n) {
     case PK_SPECIAL: s = "REAR TOUCH"; break;
     case PK_5_P: s = "SQUARE/TRIANGLE"; break;  case PK_5_B: s = "R"; break;
     case PK_5_K: s = "CROSS/CIRCLE";    break;  case PK_5_R: s = "L"; break;
+    case PK_OK: s = "CROSS"; break;    case PK_SETTINGS: s = "CIRCLE"; break;   /* the settings menu's footer */
     case PK_PAUSE: s = "START"; break; case PK_MOVES: s = "SELECT"; break;
     default: break;
   }
